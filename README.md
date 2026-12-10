@@ -4,7 +4,7 @@
 
 ![RockwellMCPServer desktop workspace with a generated conveyor PLC project](assets/demo/application.png)
 
-[**Download Windows Setup**](https://github.com/votecoffee/RockwellMCPServer/releases/download/v26.1210.132559/RockwellMCPServer-26.1210.132559-Setup-win-x64.exe) · [**Portable Windows ZIP**](https://github.com/votecoffee/RockwellMCPServer/releases/download/v26.1210.132559/RockwellMCPServer-26.1210.132559-win-x64.zip) · [Release notes and checksums](https://github.com/votecoffee/RockwellMCPServer/releases/tag/v26.1210.132559)
+[**Download Windows standalone ZIP**](https://github.com/votecoffee/RockwellMCPServer/releases/download/v26.1210.132559/RockwellMCPServer-26.1210.132559-win-x64.zip) · [Release notes and checksums](https://github.com/votecoffee/RockwellMCPServer/releases/tag/v26.1210.132559)
 
 Shared Rockwell engineering service with MCP, REST, a desktop GUI and reloadable extensions.
 
@@ -119,20 +119,18 @@ Exploded ZIPs use legacy schema 1. Newer layouts, protected AOIs and structured-
 
 ### Windows download
 
-Download the [Windows x64 Setup executable](https://github.com/votecoffee/RockwellMCPServer/releases/download/v26.1210.132559/RockwellMCPServer-26.1210.132559-Setup-win-x64.exe)
+Download the [Windows x64 standalone ZIP](https://github.com/votecoffee/RockwellMCPServer/releases/download/v26.1210.132559/RockwellMCPServer-26.1210.132559-win-x64.zip)
 and [SHA256SUMS.txt](https://github.com/votecoffee/RockwellMCPServer/releases/download/v26.1210.132559/SHA256SUMS.txt).
-Verify the hash with `Get-FileHash`, then run Setup. Installation is per-user and
-adds a Start Menu entry; no .NET SDK is required.
-
-For a portable application, extract the entire [ZIP](https://github.com/votecoffee/RockwellMCPServer/releases/download/v26.1210.132559/RockwellMCPServer-26.1210.132559-win-x64.zip)
-into a writable folder and double-click **Run.cmd**. Keep its files together.
+Verify the hash with `Get-FileHash`, extract the entire ZIP
+into a writable folder and double-click **Run.cmd**. Keep its files together;
+no .NET SDK is required.
 **Install-GUI.cmd** optionally adds a shortcut; **Rockwell-CLI.cmd --help** opens
 the standalone CLI. Start with `examples/ConveyorDemo.L5X`.
 
 The preview excludes vendor SDK/CIP bridges, disables controller operations and
 vendor service autostart, and leaves existing Codex connections unchanged.
-Keep a private backup and the previous download before updating. Setup refuses
-an active installation; uninstall preserves configuration, state and exports.
+Keep a private backup and the previous download before updating. Finish jobs,
+stop polling and stop the service before replacing a portable application.
 See [Windows release, update and recovery details](docs/WINDOWS_RELEASE.md).
 
 ### Build from source

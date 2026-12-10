@@ -2,14 +2,15 @@
 
 ## Install or run without building
 
-Download the Windows x64 **Setup.exe** or portable **ZIP** from the repository's
+Download the Windows x64 standalone **ZIP** from the repository's
 [releases](https://github.com/votecoffee/RockwellMCPServer/releases).
 Verify the download against `SHA256SUMS.txt` with `Get-FileHash`.
 
-The installer is per-user and creates a Start Menu entry. It needs no administrator
-rights. The portable ZIP works after extracting **all** its files into a writable
+This preview distributes the portable application. Extract **all** its files into a writable
 folder: double-click `Run.cmd`. `Install-GUI.cmd` optionally creates a shortcut.
-`Rockwell-CLI.cmd --help` opens the standalone command reference.
+`Rockwell-CLI.cmd --help` opens the standalone command reference. No administrator
+rights are required. Setup build scripts are included for contributors, but no
+Setup executable is published until its install/update/uninstall checks pass.
 
 The GUI, shared service, CLI, extension worker and MCP adapter include their .NET
 runtimes. No .NET SDK is needed to run the download. Vendor SDK/CIP bridges,
@@ -24,18 +25,20 @@ connections. Standalone Codex integration remains an explicit, independent
 ## Update and recovery
 
 Finish jobs, stop polling, close this installation's GUI and run
-`scripts/Stop-Service.ps1` before updating or uninstalling. Setup refuses an active
+`scripts/Stop-Service.ps1` before updating or removing a portable copy. Keep new
+versions in separate folders. The optional Setup builder refuses an active
 installation rather than terminating its processes. It accepts a new empty
 directory or an existing binary installation identified by its package manifest.
 
-Keep the previous download and a private backup of the installation's
+Keep the previous download and a private backup of the application's
 `service.local.json`, `.local` state and exported projects. The installer replaces
 only public application files. Uninstall leaves configuration, managed state,
 exports and the identity manifest in place. They may contain sensitive project
-data; retain them locally. Rolling back application files does not roll back
+data; retain them locally. These are Setup's intended preservation rules, pending
+installer lifecycle acceptance. Rolling back application files does not roll back
 engineering effects or waive recovery holds.
 
-For an isolated automated installation, `/S /NOINTEGRATION /D=<new path>` suppresses
+For contributor tests of Setup, `/S /NOINTEGRATION /D=<new path>` suppresses
 registry/Start Menu integration. `/D` must be last. Normal interactive installation
 adds those entries for the current user.
 
@@ -90,8 +93,9 @@ is ready for **GitHub repository Settings → Social preview → Upload an image
 
 ## Validation scope of this preview
 
-Packaging, the generated GUI pipeline, artifact readback and installation lifecycle
-are checked separately from vendor-native or controller acceptance. The Core run
+Packaging, the generated GUI pipeline and artifact readback are checked separately
+from vendor-native or controller acceptance. Installer lifecycle acceptance remains
+pending, so this release publishes the portable ZIP only. The Core run
 passed 1,364 of 1,378 tests. Fourteen AOI argument-linkage expectations fail on both
 this release and the unchanged pre-release source revision; the isolated baseline
 run reproduced the same 14 failures out of that class's 24 tests. These existing

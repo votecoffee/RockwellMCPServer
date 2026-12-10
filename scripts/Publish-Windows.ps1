@@ -82,7 +82,8 @@ foreach ($package in $packages.Keys) {
     $source = Join-Path $nugetRoot $package
     if (!(Test-Path -LiteralPath $source -PathType Container)) { continue }
     foreach ($notice in Get-ChildItem -LiteralPath $source -File | Where-Object { $_.Name -match '^(LICENSE|COPYING|NOTICE|THIRD.?PARTY)' -or $_.Extension -eq '.nuspec' }) {
-        $target = Join-Path $bundle ('licenses/'+$package+'/'+$notice.Name)
+        $noticeName = if ($notice.Extension -eq '.nuspec') { 'package.nuspec' } else { $notice.Name }
+        $target = Join-Path $bundle ('licenses/'+$package+'/'+$noticeName)
         New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
         Copy-Item -LiteralPath $notice.FullName -Destination $target
     }
