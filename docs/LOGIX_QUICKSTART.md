@@ -27,8 +27,10 @@ workspace and job records under the user's local application data.
 
 ## Check a connected chat
 
-If the Rockwell MCP plugin is loaded, ask the chat to perform the same inspection
-and supply the absolute path to the generated L5X.
+For the chat check, use a loaded Rockwell MCP plugin with a configured service
+route. The portable ZIP supplies the CLI check. To set up the chat route, follow
+the [Codex integration guide](CODEX_INTEGRATION.md). Ask the chat to perform the
+same inspection and supply the absolute path to the generated L5X.
 
 > Using the Rockwell MCP tools, find where the program-local tag RunPermissive is
 > used in the supplied ConveyorDemo.L5X. Report the controller, saved SHA-256,
