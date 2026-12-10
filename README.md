@@ -1,8 +1,20 @@
 # RockwellMCPServer
 
-<img src="assets/icons/rockwell_plc_hmi_icon_128x128.png" alt="RockwellMCPServer PLC and HMI icon" width="96" height="96">
+<img src="assets/branding/logo.svg" alt="RockwellMCPServer — PLC and HMI engineering" width="480">
+
+![RockwellMCPServer desktop workspace with a generated conveyor PLC project](assets/demo/application.png)
+
+[**Download Windows Setup**](https://github.com/votecoffee/RockwellMCPServer/releases/download/v26.1210.132559/RockwellMCPServer-26.1210.132559-Setup-win-x64.exe) · [**Portable Windows ZIP**](https://github.com/votecoffee/RockwellMCPServer/releases/download/v26.1210.132559/RockwellMCPServer-26.1210.132559-win-x64.zip) · [Release notes and checksums](https://github.com/votecoffee/RockwellMCPServer/releases/tag/v26.1210.132559)
 
 Shared Rockwell engineering service with MCP, REST, a desktop GUI and reloadable extensions.
+
+Inspect, review, edit and export PLC/HMI projects through the same shared operations.
+The Windows offline preview bundles its .NET runtimes and works with generated
+examples without Studio or a controller. See the
+[release validation limits](docs/WINDOWS_RELEASE.md#validation-scope-of-this-preview).
+
+<details>
+<summary>Architecture and connection notes</summary>
 
 Optional [bounded MCP frontdoor profiles](docs/MCP_FRONTDOOR.md) admit stateless chat connections separately from engineering workers. The selected profile keeps shared-service, native and controller limits intact while bounding startup, forwarding and protocol memory.
 
@@ -36,7 +48,9 @@ Saved **1734-IB8S/B** point review decodes pinned installed AOP layouts/enums an
 
 The plugin identifier is `rockwell-mcp-server`. Internal `Studio5000.*` assemblies, environment variables and existing tool names remain for compatibility.
 
-Application releases use a fixed `YY.MMDD.HHmmss` timestamp in `America/New_York`, currently **26.1104.014753**. Package identities remove leading numeric zeros when required; the padded display timestamp stays in release metadata. See [release versioning](docs/VERSIONING.md) for package and .NET mappings.
+Application releases use a fixed `YY.MMDD.HHmmss` timestamp in `America/New_York`, currently **26.1210.132559**. Package identities remove leading numeric zeros when required; the padded display timestamp stays in release metadata. See [release versioning](docs/VERSIONING.md) for package and .NET mappings.
+
+</details>
 
 ## Table of Contents
 
@@ -103,6 +117,26 @@ Exploded ZIPs use legacy schema 1. Newer layouts, protected AOIs and structured-
 
 ## Install
 
+### Windows download
+
+Download the [Windows x64 Setup executable](https://github.com/votecoffee/RockwellMCPServer/releases/download/v26.1210.132559/RockwellMCPServer-26.1210.132559-Setup-win-x64.exe)
+and [SHA256SUMS.txt](https://github.com/votecoffee/RockwellMCPServer/releases/download/v26.1210.132559/SHA256SUMS.txt).
+Verify the hash with `Get-FileHash`, then run Setup. Installation is per-user and
+adds a Start Menu entry; no .NET SDK is required.
+
+For a portable application, extract the entire [ZIP](https://github.com/votecoffee/RockwellMCPServer/releases/download/v26.1210.132559/RockwellMCPServer-26.1210.132559-win-x64.zip)
+into a writable folder and double-click **Run.cmd**. Keep its files together.
+**Install-GUI.cmd** optionally adds a shortcut; **Rockwell-CLI.cmd --help** opens
+the standalone CLI. Start with `examples/ConveyorDemo.L5X`.
+
+The preview excludes vendor SDK/CIP bridges, disables controller operations and
+vendor service autostart, and leaves existing Codex connections unchanged.
+Keep a private backup and the previous download before updating. Setup refuses
+an active installation; uninstall preserves configuration, state and exports.
+See [Windows release, update and recovery details](docs/WINDOWS_RELEASE.md).
+
+### Build from source
+
 The standalone Windows engineering CLI supports saved PLC and HMI workflows without starting the desktop service. It can also run bounded SDK jobs and watch batches with local vendor dependencies and explicit target settings. [Standalone CLI setup and usage](docs/ENGINEERING_MIDDLEWARE.md)
 
 ### Dependencies
@@ -163,6 +197,17 @@ Local settings are in ignored `service.local.json`; use [service.example.json](s
 Open **Settings…** to edit these options, controller targets and runtime limits in the GUI. **Broad local access** prepares unrestricted file access and explicit SDK routes while clearing target method/scope restrictions. Save stages changes with a backup and leaves live polling/jobs unchanged; the GUI shows what needs a restart. Public defaults remain restricted. See [settings and access policies](docs/SETTINGS.md).
 
 ## Usage
+
+### A working offline pipeline in 20 seconds
+
+![Open, inspect ladder, edit a comment, review and export a generated PLC project](assets/demo/pipeline.gif)
+
+These are actual WinForms control images produced while an isolated service opens
+a generated L5X, inspects its ladder, previews one rung-comment edit, applies a
+revision and saves a new export. Readback verifies the export hash, unchanged
+input and preservation of non-comment content. The GIF holds five real workflow
+states for 20 seconds; it is not a continuous screen recording or live PLC demo.
+[Media provenance and reproduction](docs/WINDOWS_RELEASE.md#how-the-media-was-produced).
 
 ### CLI
 
@@ -259,6 +304,9 @@ Logix online plans require an explicitly configured and authorized target/action
 XML checks, file comparisons and successful SDK calls do not establish native HMI acceptance, functional controller behavior or commissioning approval.
 
 ## Documentation
+
+- [Windows downloads, update/recovery and demo reproduction](docs/WINDOWS_RELEASE.md)
+- [Project logo](assets/branding/logo.svg) and [GitHub social preview image](assets/branding/social-preview.png)
 
 | Guide | Contents |
 |---|---|
