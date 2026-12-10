@@ -46,6 +46,19 @@ per file. Across three passes, comparison took 2.58–2.82 seconds per page and
 the depth-one trace took 2.13–2.28 seconds per call. All eleven jobs confirmed
 worker cleanup. These ranges are observations from one host.
 
+On the same generated pair, matched Release builds of CLI 2.9.0 and 2.9.1
+showed the following medians over three samples per operation:
+
+| Operation | 2.9.0 | 2.9.1 |
+| --- | ---: | ---: |
+| Compare first page | 2.99 s | 2.55 s |
+| Compare next page | 3.02 s | 2.62 s |
+| Logic trace | 2.37 s | 1.98 s |
+
+CLI 2.9.1 enforces the XML limits during loading instead of scanning each
+document before loading it. The two runs returned matching pages and traces,
+including the same XPath selectors and source fingerprints.
+
 Sergio Gallegos's repeatable saved-project measurements inspired this benchmark.
 The workloads and timings are specific to RockwellMCPServer.
 [Upstream performance report](https://github.com/sergiogallegos/logix-project-mcp/blob/bf8f19e912a9f28274a6704f0db5438b13789e81/docs/performance.md)
