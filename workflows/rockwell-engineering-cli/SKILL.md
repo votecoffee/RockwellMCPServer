@@ -17,6 +17,8 @@ For read-only packed/native safety-I/O comparison, discover studio_safety_io_sta
 
 Discover the installed command and argument schema before composing a request. Use the Windows executable directly.
 
+For a first-use check in a RockwellMCPServer checkout, use `scripts/verify_logix_quickstart.py --cli <selected-exe> --evidence <new-directory>` with Python on Windows. It runs the bundled ConveyorDemo through the CLI, verifies its saved hash and exact program-local rung, and checks that the same tag is absent at controller scope. This proves the CLI worker route. To prove chat MCP dispatch, use the separate known-answer prompt in the [saved Logix quickstart](https://github.com/votecoffee/RockwellMCPServer/blob/main/docs/LOGIX_QUICKSTART.md).
+
 ~~~powershell
 $cli = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'RockwellEngineering\middleware\cli\Rockwell.EngineeringCli.exe'
 & $cli operations

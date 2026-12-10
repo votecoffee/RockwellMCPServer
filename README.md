@@ -196,6 +196,9 @@ Open **Settings…** to edit these options, controller targets and runtime limit
 
 ## Usage
 
+Try the [saved Logix quickstart](docs/LOGIX_QUICKSTART.md) to verify your CLI or
+MCP chat connection against a known tag and rung in the generated conveyor project.
+
 ### A working offline pipeline in 20 seconds
 
 ![Open, inspect ladder, edit a comment, review and export a generated PLC project](assets/demo/pipeline.gif)

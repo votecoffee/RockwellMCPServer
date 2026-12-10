@@ -13,6 +13,10 @@ $l5x = (Resolve-Path -LiteralPath '.\examples\Demo.L5X').Path
 
 Choose a new publish destination for each build. Add `-IncludeVendorBridges` to build the local SDK and CIP bridges with the SDK package supplied by the licensed Rockwell installation. Publication builds files without opening a vendor application. The CLI needs no Rockwell desktop service. The repository-root `Run.cmd` still opens the separate shared-service GUI.
 
+Use the [saved Logix quickstart](LOGIX_QUICKSTART.md#check-the-windows-cli) to
+verify the executable with a generated project, a scoped tag reference and the
+exact saved rung.
+
 ## Job contract
 
 An operation takes an absolute input path or request path. Job stdout is a single JSON object with a version, operation, exit code, result or error, and cleanup status. Stderr carries the diagnostic. The L5X summary includes the input size and SHA-256 of the bytes parsed. Counts describe the supplied document, including partial exports. Admitted jobs keep an intent and result under the user's local application data in RockwellEngineering\jobs.

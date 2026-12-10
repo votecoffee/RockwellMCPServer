@@ -24,3 +24,11 @@ NuGet content hashes are preserved in [the worker lock file](src/Studio5000.CipB
 ## Windows installer
 
 The Windows Setup executable is generated with NSIS using its unmodified installer stubs, standard plug-ins and LZMA compression. Applicable upstream notices and licenses are retained in [assets/licenses/NSIS-COPYING.txt](assets/licenses/NSIS-COPYING.txt). NSIS is a build dependency, not part of the engineering service. The downloadable payload includes the vendored Rockwell license under `assets/licenses/ROCKWELL-LICENSE.txt`. Resolved .NET/NuGet versions remain pinned in source lock files and application dependency manifests.
+
+## Community workflow credit
+
+Sergio Gallegos's MIT-licensed [logix-project-mcp](https://github.com/sergiogallegos/logix-project-mcp/tree/bf8f19e912a9f28274a6704f0db5438b13789e81)
+inspired the [saved Logix quickstart](docs/LOGIX_QUICKSTART.md). Its prompt with an
+expected rung and its installed-tool diagnostic informed our use of the generated
+ConveyorDemo and existing Rockwell CLI operations. The implementation and fixture
+are RockwellMCPServer's own. [Upstream MIT license](https://github.com/sergiogallegos/logix-project-mcp/blob/bf8f19e912a9f28274a6704f0db5438b13789e81/LICENSE)
