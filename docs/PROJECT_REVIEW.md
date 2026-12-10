@@ -4,6 +4,10 @@ These read-only operations use registered Logix snapshots. They preserve source 
 
 CLI 2.9.0 publishes the actual paging bounds: `studio_compare_projects` and `studio_compare_routines` accept `limit` 1..200; `studio_compare_ladder` and `studio_ladder_preview` accept 1..20. All four accept `offset` 0..100000. `operation-help` includes `minimum`/`maximum`, enforced by both the extension argument validator and the service.
 
+CLI 2.9.1 checks the full XML element and nesting limits while loading a saved
+snapshot for comparison or trace. Saved source hashes, XPath selectors and
+paging retain their existing meaning. See the [repeatable benchmark](LOGIX_PERFORMANCE.md).
+
 ## Optional routine views and text-only ladder
 
 The default remains `routineView: "exact"` (or omit/null), with the existing XML/rung normalization and significant annotations. On project, routine-tree and ladder comparisons, explicitly choose:

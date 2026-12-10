@@ -19,12 +19,10 @@ public static class XmlProjects
     internal static XDocument ParseForAnalysis(byte[] bytes)
     {
         using var stream = new MemoryStream(bytes);
-        using var reader = XmlReader.Create(stream, ReaderSettings());
-        var count = 0;
-        while (reader.Read())
-            if (reader.NodeType == XmlNodeType.Element && (++count > ProjectComparison.MaximumAnalysisElements || reader.Depth > 64))
-                throw new OperationException("comparison_limit", "Analysis supports 1000000 XML elements and 64 nesting levels per project.");
-        return Parse(bytes);
+        using var reader = new AnalysisXmlReader(XmlReader.Create(stream, ReaderSettings()));
+        var document = XDocument.Load(reader, LoadOptions.PreserveWhitespace);
+        Validate(document);
+        return document;
     }
     private static XmlReaderSettings ReaderSettings() => new()
     {
