@@ -52,7 +52,7 @@ foreach ($name in @('scripts','examples','assets','docs','skills','workflows','.
         Copy-Item -LiteralPath (Join-Path $repo $relative) -Destination $target
     }
 }
-foreach ($name in @('Run.cmd','Install.cmd','README.md','LICENSE','THIRD_PARTY_NOTICES.md','plugin.json','release-version.json','service.example.json')) {
+foreach ($name in @('Run.cmd','Install.cmd','README.md','LICENSE','THIRD_PARTY_NOTICES.md','plugin.json','.mcp.json','mcp.json','release-version.json','service.example.json')) {
     Copy-Item -LiteralPath (Join-Path $repo $name) -Destination (Join-Path $bundle $name)
 }
 $configPath = Join-Path $bundle 'service.example.json'
