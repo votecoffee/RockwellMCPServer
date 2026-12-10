@@ -4,7 +4,7 @@ using Studio5000.Core;
 
 namespace Studio5000.Desktop;
 
-public sealed class MainForm : WorkspaceForm
+public sealed partial class MainForm : WorkspaceForm
 {
     private readonly ServiceClient client;
     private readonly ListBox projects = new() { Dock = DockStyle.Fill, DisplayMember = "Name" };
@@ -185,7 +185,9 @@ public sealed class MainForm : WorkspaceForm
         if (project == null) return;
         var edit = new Edit(operation.Text, xpath.Text, editor.Text, string.IsNullOrWhiteSpace(attribute.Text) ? null : attribute.Text);
         draft = await client.PostAsync<ChangePreview>($"/api/projects/{project.Id}/previews", new PreviewRequest(project.CurrentSha256, [edit]));
-        review.Text = draft.Diff; tabs.SelectedIndex = 1; apply.Enabled = true;
+        review.Text = draft.Diff.ReplaceLineEndings(Environment.NewLine);
+        review.SelectionStart = 0; review.SelectionLength = 0;
+        tabs.SelectedIndex = 1; apply.Enabled = true;
         status.Text = $"Preview {draft.Id[..8]}  ·  {draft.BaseSha256[..12]} → {draft.ResultSha256[..12]}";
     }
     private async Task ApplyAsync()

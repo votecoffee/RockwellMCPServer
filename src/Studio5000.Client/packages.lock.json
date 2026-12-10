@@ -17,12 +17,13 @@
         "type": "Project",
         "dependencies": {
           "L5xploderLib": "[1.0.0, )",
-          "Studio5000.Extensibility": "[1.0.0, )"
+          "Studio5000.Extensibility": "[26.1210.132559, )"
         }
       },
       "studio5000.extensibility": {
         "type": "Project"
       }
-    }
+    },
+    "net8.0/win-x64": {}
   }
 }

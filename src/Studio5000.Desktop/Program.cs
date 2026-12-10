@@ -8,6 +8,12 @@ try
     var root = ServiceClient.FindRoot();
     if (File.Exists(Path.Combine(root, ".local", "maintenance-hold.json"))) throw new InvalidOperationException("Operator maintenance hold blocks GUI connections until explicitly released.");
     using var client = new ServiceClient(root);
+    if (args.Length == 2 && args[0] == "--self-test-public-demo")
+    {
+        using var demo = new MainForm(client);
+        WorkflowValidation.Run(() => demo.RenderPublicDemoAsync(root, args[1]));
+        return;
+    }
     if (args.Length == 2 && args[0] == "--self-test-settings-workflow")
     {
         SettingsForm? settingsView = null; string[] checks = [];

@@ -93,6 +93,13 @@ public sealed class LadderForm : WorkspaceForm
         if (rung?.RawTruncated == true || rung?.CommentTruncated == true) source.AppendText("\r\nDisplay text is truncated; export the full managed XML.");
         status.Text = $"Rung position {value.Offset + 1} of {value.Total} · {rung?.Status ?? "empty"}. Structural preview only; operands are not evaluated. No live power-flow or native validation.";
     }
+    internal async Task LoadForPublicDemoAsync()
+    {
+        fixture = true;
+        await RefreshAsync();
+        await LoadAsync();
+    }
+
     public void LoadForTest()
     {
         fixture = true;

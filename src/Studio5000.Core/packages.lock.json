@@ -16,6 +16,7 @@
       "studio5000.extensibility": {
         "type": "Project"
       }
-    }
+    },
+    "net8.0/win-x64": {}
   }
 }
