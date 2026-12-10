@@ -364,6 +364,8 @@ Questions and bug reports belong in [GitHub issues](https://github.com/votecoffe
 
 Keep personal/customer notes and deployment records outside the checkout or under ignored `.local/private-docs/`. Only reusable public documentation and generated examples belong in the tracked tree.
 
+Thanks to Sergio Gallegos for creating [logix-project-mcp](https://github.com/sergiogallegos/logix-project-mcp). Its sample inspection prompt and doctor command inspired our [saved Logix quickstart](docs/LOGIX_QUICKSTART.md) and CLI diagnostic.
+
 ## License
 
 [MIT](LICENSE) © 2026 votecoffee. Vendored L5xploder source is MIT © 2025 Rockwell Automation; see [third-party notices](THIRD_PARTY_NOTICES.md).
