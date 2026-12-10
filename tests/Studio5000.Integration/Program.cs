@@ -7,6 +7,11 @@ using ModelContextProtocol.Protocol;
 using Studio5000.Client;
 using Studio5000.Core;
 
+if (args.FirstOrDefault() == "--benchmark-logix")
+{
+    await LogixInspectionBenchmark.RunAsync(args[1..]);
+    return;
+}
 var root = ServiceClient.FindRoot();
 if (args.Length == 3 && args[0] == "--hmi-language-offline") { await HmiLanguageIntegration.ValidateFileAsync(root, Path.GetFullPath(args[1]), args[2]); return; }
 if (args.Length == 3 && args[0] == "--sdk-version-smoke") { await LogixVersionSmoke.RunAsync(root, int.Parse(args[1]), Path.GetFullPath(args[2])); return; }

@@ -13,7 +13,7 @@ public sealed class UnusedCleanupTests : IDisposable
     [Theory] [InlineData(false)] [InlineData(true)]
     public async Task Full_readable_native_operands_allow_unused_types_and_AOIs_while_true_opaque_siblings_stay_conservative(bool opaque)
     {
-        var path=Path.Combine(root,"native-operands-full.L5X"); FullControllerReviewTests.WriteController(path,false);
+        var path=Path.Combine(root,"native-operands-full.L5X"); FullControllerFixture.Write(path,false);
         var text=File.ReadAllText(path).Replace("<RSLogix5000Content ","<RSLogix5000Content TargetType=\"Controller\" ContainsContext=\"false\" ",StringComparison.Ordinal);
         var types=string.Concat(new[]{"State"}.Concat(Enumerable.Range(0,127).Select(i=>"Spare"+i)).Select(n=>"<DataType Name='"+n+"'><Members><Member Name='Value' DataType='DINT'/></Members></DataType>"));
         const string aoi="<AddOnInstructionDefinition Name='Pause' Class='Standard'><Parameters/><LocalTags/><Routines><Routine Name='Logic' Type='RLL'><RLLContent><Rung Number='0'><Text><![CDATA[XIC(s:fs)NOP();]]></Text></Rung></RLLContent></Routine></Routines></AddOnInstructionDefinition>";
@@ -259,7 +259,7 @@ public sealed class UnusedCleanupTests : IDisposable
     [Fact]
     public async Task Full_decorated_controller_with_over_100000_unrelated_operands_supports_seven_exact_candidates()
     {
-        var path = Path.Combine(root, "full.L5X"); FullControllerReviewTests.WriteController(path, true);
+        var path = Path.Combine(root, "full.L5X"); FullControllerFixture.Write(path, true);
         var text = File.ReadAllText(path).Replace("<RSLogix5000Content ", "<RSLogix5000Content TargetType=\"Controller\" ContainsContext=\"false\" ", StringComparison.Ordinal)
             .Replace("XIC(Requested)OTE(Enabled);", string.Concat(Enumerable.Repeat("XIC(Requested)", 8)) + "OTE(Enabled);", StringComparison.Ordinal);
         var tags = string.Concat(Enumerable.Range(0, 7).Select(i => Tag("Unused" + i, "DINT").ToString(SaveOptions.DisableFormatting)));

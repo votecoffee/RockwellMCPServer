@@ -56,7 +56,7 @@ public sealed class StructuralEditTests : IDisposable
     [Fact]
     public async Task Full_export_tag_removal_streams_unrelated_operands_and_preserves_libraries_and_axis_bytes()
     {
-        var path = Path.Combine(root, "full-structural.L5X"); FullControllerReviewTests.WriteController(path, true);
+        var path = Path.Combine(root, "full-structural.L5X"); FullControllerFixture.Write(path, true);
         var original = File.ReadAllText(path).Replace("XIC(Requested)OTE(Enabled);", string.Concat(Enumerable.Repeat("XIC(Requested)", 8)) + "OTE(Enabled);", StringComparison.Ordinal);
         var tags = Enumerable.Range(0, 5).Select(i => $"<Tag Name='Spare{i}' TagType='Base' DataType='DINT' ExternalAccess='None'><Data Format='L5K'><![CDATA[{i}\r\n]]></Data><Data Format='Decorated'><DataValue DataType='DINT' Value='{i}'/></Data></Tag>").ToArray();
         var library = "<AddOnInstructionDefinitions><EncodedData EncodedType='AddOnInstructionDefinition' Name='ProtectedLibrary'><Parameters><Parameter Name='Enable' DataType='BOOL'/></Parameters></EncodedData></AddOnInstructionDefinitions>";

@@ -32,3 +32,7 @@ inspired the [saved Logix quickstart](docs/LOGIX_QUICKSTART.md). Its prompt with
 expected rung and its installed-tool diagnostic informed our use of the generated
 ConveyorDemo and existing Rockwell CLI operations. The implementation and fixture
 are RockwellMCPServer's own. [Upstream MIT license](https://github.com/sergiogallegos/logix-project-mcp/blob/bf8f19e912a9f28274a6704f0db5438b13789e81/LICENSE)
+
+Its [saved-project performance report](https://github.com/sergiogallegos/logix-project-mcp/blob/bf8f19e912a9f28274a6704f0db5438b13789e81/docs/performance.md)
+also inspired the [RockwellMCPServer full-export benchmark](docs/LOGIX_PERFORMANCE.md),
+which uses the existing RockwellMCPServer full-controller test fixture and CLI.

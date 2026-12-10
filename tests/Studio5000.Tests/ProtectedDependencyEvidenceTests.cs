@@ -255,7 +255,7 @@ public sealed class ProtectedDependencyEvidenceTests : IDisposable
     [Fact]
     public async Task Full_decorated_controller_is_target_filtered_with_all_unselected_bytes_preserved()
     {
-        var path = Path.Combine(root, "large.l5x"); FullControllerReviewTests.WriteController(path, false); var full = XDocument.Load(path, LoadOptions.PreserveWhitespace);
+        var path = Path.Combine(root, "large.l5x"); FullControllerFixture.Write(path, false); var full = XDocument.Load(path, LoadOptions.PreserveWhitespace);
         full.Root!.SetAttributeValue("TargetType", "Controller"); full.Root.SetAttributeValue("ContainsContext", "false"); full.Root.SetAttributeValue("SoftwareRevision", "35.00");
         var small = Source().Root!.Element("Controller")!; var controller = full.Root.Element("Controller")!;
         controller.Element("DataTypes")!.Add(Type()); controller.Add(new XElement(small.Element("AddOnInstructionDefinitions")!));

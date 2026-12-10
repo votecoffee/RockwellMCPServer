@@ -364,7 +364,7 @@ Questions and bug reports belong in [GitHub issues](https://github.com/votecoffe
 
 Keep personal/customer notes and deployment records outside the checkout or under ignored `.local/private-docs/`. Only reusable public documentation and generated examples belong in the tracked tree.
 
-Thanks to Sergio Gallegos for creating [logix-project-mcp](https://github.com/sergiogallegos/logix-project-mcp). Its sample inspection prompt and doctor command inspired our [saved Logix quickstart](docs/LOGIX_QUICKSTART.md) and CLI diagnostic.
+Thanks to Sergio Gallegos for creating [logix-project-mcp](https://github.com/sergiogallegos/logix-project-mcp). Its sample inspection prompt, doctor command, and repeatable performance measurements inspired our [saved Logix quickstart](docs/LOGIX_QUICKSTART.md), CLI diagnostic, and [full-export benchmark](docs/LOGIX_PERFORMANCE.md).
 
 ## License
 

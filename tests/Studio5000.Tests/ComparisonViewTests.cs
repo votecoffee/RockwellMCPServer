@@ -149,7 +149,7 @@ public sealed class ComparisonViewTests : IDisposable
     [Fact]
     public async Task Full_controller_filtered_projection_keeps_values_and_exact_hashes()
     {
-        var p = Path.Combine(root, "large.l5x"); FullControllerReviewTests.WriteController(p, false); var q = Path.Combine(root, "large-readback.l5x");
+        var p = Path.Combine(root, "large.l5x"); FullControllerFixture.Write(p, false); var q = Path.Combine(root, "large-readback.l5x");
         var original = File.ReadAllText(p); var text = original.Replace("<Comment>Fixture rung ", "<Comment>\n\nFixture rung ", StringComparison.Ordinal).Replace("</Comment>", "\n</Comment>", StringComparison.Ordinal);
         Assert.NotEqual(original, text); File.WriteAllText(q, text, new UTF8Encoding(false));
         var a = await service.RegisterAsync(p); var b = await service.RegisterAsync(q);

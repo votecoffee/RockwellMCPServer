@@ -16,6 +16,8 @@ Choose a new publish destination for each build. Add `-IncludeVendorBridges` to 
 Use the [saved Logix quickstart](LOGIX_QUICKSTART.md#check-the-windows-cli) to
 verify the executable with a generated project, a scoped tag reference and the
 exact saved rung.
+Use the [full-export benchmark](LOGIX_PERFORMANCE.md) to time scoped comparison
+and logic tracing with much larger generated files.
 
 ## Job contract
 
