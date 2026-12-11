@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
-    <RockwellDisplayVersion>26.1210.204052</RockwellDisplayVersion>
-    <RockwellPackageVersion>26.1210.204052</RockwellPackageVersion>
-    <RockwellAssemblyVersion>26.1210.2040.52</RockwellAssemblyVersion>
+    <RockwellDisplayVersion>26.1210.204847</RockwellDisplayVersion>
+    <RockwellPackageVersion>26.1210.204847</RockwellPackageVersion>
+    <RockwellAssemblyVersion>26.1210.2048.47</RockwellAssemblyVersion>
   </PropertyGroup>
 </Project>
