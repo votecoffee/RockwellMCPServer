@@ -8,7 +8,7 @@ public sealed class LadderForm : WorkspaceForm
 {
     private readonly ServiceClient client;
     private readonly ProjectInfo? initial;
-    private readonly TagReferenceOccurrence? initialReference;
+    private readonly RungLocation? initialRung;
     private readonly ComboBox projects = new() { Width = 300, DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly ComboBox routines = new() { Width = 410, DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly TextBox filter = new() { Width = 190, PlaceholderText = "Routine name filter" };
@@ -19,12 +19,23 @@ public sealed class LadderForm : WorkspaceForm
     private int offset;
     private LadderPreviewReport? report;
     private bool busy, fixture;
-    private sealed record RoutineChoice(ElementInfo Value)
-    { public override string ToString() => (Value.Program ?? "AOI/controller") + " / " + Value.Name; }
+    private sealed record RungLocation(string XPath, string Owner, int Index);
+    private sealed record RoutineChoice(string XPath, string Label)
+    { public override string ToString() => Label; }
 
     public LadderForm(ServiceClient client, ProjectInfo? initial, TagReferenceOccurrence? initialReference = null)
+        : this(client, initial, initialReference is { RoutineType: "RLL", RoutineXPath: not null } reference
+            ? new RungLocation(reference.RoutineXPath, (reference.ProgramName ?? "AOI/controller") + " / " + reference.OwnerName, reference.RungIndex ?? 0)
+            : null)
+    { }
+
+    internal LadderForm(ServiceClient client, ProjectInfo initial, LogicUsage usage)
+        : this(client, initial, new RungLocation(usage.RoutineXPath, usage.Owner, usage.RungIndex))
+    { }
+
+    private LadderForm(ServiceClient client, ProjectInfo? initial, RungLocation? initialRung)
     {
-        this.client = client; this.initial = initial; this.initialReference = initialReference;
+        this.client = client; this.initial = initial; this.initialRung = initialRung;
         Text = "Ladder preview"; Size = new(1380, 880); MinimumSize = new(1050, 650); Font = new("Segoe UI", 10);
         var top = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 92, Padding = new(8) };
         top.Controls.Add(projects); Button(top, "Refresh snapshots", RefreshAsync); top.Controls.Add(filter); Button(top, "Find routines", FindAsync);
@@ -35,15 +46,24 @@ public sealed class LadderForm : WorkspaceForm
         Controls.Add(split); Controls.Add(top); Controls.Add(status);
         projects.SelectionChangeCommitted += async (_, _) => await Run(FindAsync);
         routines.SelectionChangeCommitted += (_, _) => { report = null; offset = 0; canvas.Set(null); source.Clear(); status.Text = "Routine selection changed. Select Load routine."; };
-        Shown += async (_, _) => { if (!fixture) await Run(this.initialReference is not null ? LoadReferenceAsync : RefreshAsync); };
+        Shown += async (_, _) =>
+        {
+            if (!fixture && report is null)
+                await Run(initialRung is null ? RefreshAsync : LoadInitialRungAsync);
+        };
     }
-    private async Task LoadReferenceAsync()
+    internal async Task<LadderPreviewReport> LoadInitialRungAsync()
     {
-        if (initial is null || initialReference is not { RoutineType: "RLL", RoutineXPath: not null } reference)
+        if (initial is null || initialRung is not { Index: >= 0 } location)
             throw new InvalidOperationException("A saved RLL reference and its exact project hash are required.");
+        var value = await ReadRungAsync(initial, location.XPath, location.Index);
+        if (value.Offset != location.Index || value.Rungs is not [{ Index: var index }] || index != location.Index)
+            throw new InvalidOperationException("The saved rung was unavailable at the traced position.");
         projects.Items.Add(new ReviewProjectChoice(initial)); projects.SelectedIndex = 0;
-        routines.Items.Add(new RoutineChoice(new(reference.RoutineXPath, "Routine", reference.OwnerName, reference.ProgramName))); routines.SelectedIndex = 0;
-        offset = reference.RungIndex ?? 0; await LoadAsync();
+        routines.Items.Add(new RoutineChoice(location.XPath, location.Owner)); routines.SelectedIndex = 0;
+        offset = location.Index;
+        ShowReport(value);
+        return value;
     }
     private void Button(FlowLayoutPanel parent, string text, Func<Task> action)
     {
@@ -70,7 +90,7 @@ public sealed class LadderForm : WorkspaceForm
         report = null; canvas.Set(null); source.Clear(); offset = 0;
         if (projects.SelectedItem is not ReviewProjectChoice choice) { status.Text = "Register a Logix project first."; return; }
         var page = await client.GetAsync<Inspection>($"/api/projects/{choice.Project.Id}/elements?kind=Routine&limit=1000&query=" + Uri.EscapeDataString(filter.Text.Trim()));
-        routines.DataSource = page.Elements.Select(e => new RoutineChoice(e)).ToArray();
+        routines.DataSource = page.Elements.Select(e => new RoutineChoice(e.XPath, (e.Program ?? "AOI/controller") + " / " + e.Name)).ToArray();
         status.Text = $"Showing {page.Elements.Count} of {page.Total} routines. Filter for larger projects, select an RLL routine, then Load routine.";
     }
     private async Task PageAsync(int direction)
@@ -83,7 +103,16 @@ public sealed class LadderForm : WorkspaceForm
     {
         if (projects.SelectedItem is not ReviewProjectChoice choice || routines.SelectedItem is not RoutineChoice routine)
             throw new InvalidOperationException("Select a project and RLL routine first.");
-        ShowReport(await client.PostAsync<LadderPreviewReport>($"/api/projects/{choice.Project.Id}/ladder-preview", new LadderPreviewRequest(choice.Project.CurrentSha256, routine.Value.XPath, offset, 1)));
+        ShowReport(await ReadRungAsync(choice.Project, routine.XPath, offset));
+    }
+
+    private async Task<LadderPreviewReport> ReadRungAsync(ProjectInfo project, string routineXPath, int position)
+    {
+        var value = await client.PostAsync<LadderPreviewReport>($"/api/projects/{Uri.EscapeDataString(project.Id)}/ladder-preview",
+            new LadderPreviewRequest(project.CurrentSha256, routineXPath, position, 1));
+        if (value.Project.Id != project.Id || value.Project.CurrentSha256 != project.CurrentSha256 || value.RoutineXPath != routineXPath)
+            throw new InvalidOperationException("The ladder reply did not match the selected saved project and routine.");
+        return value;
     }
     private void ShowReport(LadderPreviewReport value)
     {

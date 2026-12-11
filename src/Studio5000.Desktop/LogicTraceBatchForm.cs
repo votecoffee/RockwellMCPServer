@@ -20,6 +20,7 @@ internal sealed class LogicTraceBatchForm : WorkspaceForm
     private readonly Button nextUsages = new() { Text = "Next usages", AutoSize = true };
     private readonly Button nextDependencies = new() { Text = "Next dependencies", AutoSize = true };
     private readonly Button reset = new() { Text = "First pages", AutoSize = true };
+    private readonly Button openRung = new() { Text = "Open saved rung…", AutoSize = true };
     private readonly Label summary = new() { Dock = DockStyle.Fill, AutoEllipsis = true, Padding = new(4, 5, 4, 0) };
     private readonly Label status = new() { Dock = DockStyle.Fill, AutoEllipsis = true, Padding = new(4) };
     private Page[] pages = [];
@@ -48,6 +49,8 @@ internal sealed class LogicTraceBatchForm : WorkspaceForm
             row.HeaderCell.Value = (index + 1).ToString(CultureInfo.InvariantCulture);
         }
 
+        usages.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+        usages.MultiSelect = false;
         usages.Columns.AddRange(TextColumn("Role", nameof(LogicUsage.Role), 12), TextColumn("Instruction", nameof(LogicUsage.Instruction), 14),
             TextColumn("Operand", nameof(LogicUsage.Operand), 22), TextColumn("Owner", nameof(LogicUsage.Owner), 26),
             TextColumn("Source XPath", nameof(LogicUsage.SourceXPath), 35));
@@ -58,6 +61,10 @@ internal sealed class LogicTraceBatchForm : WorkspaceForm
         {
             var tab = new TabPage(title); tab.Controls.Add(child); tabs.TabPages.Add(tab);
         }
+        var usageActions = Bar(openRung);
+        usageActions.Dock = DockStyle.Bottom;
+        usageActions.Height = 36;
+        tabs.TabPages[0].Controls.Add(usageActions);
 
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new(12), ColumnCount = 1, RowCount = 8 };
         foreach (var height in new[] { 29, 27, 246, 42, 40, 32 }) layout.RowStyles.Add(new(SizeType.Absolute, height));
@@ -79,6 +86,13 @@ internal sealed class LogicTraceBatchForm : WorkspaceForm
         nextUsages.Click += async (_, _) => await RunAsync(() => MoveAsync(usage: true, first: false));
         nextDependencies.Click += async (_, _) => await RunAsync(() => MoveAsync(usage: false, first: false));
         reset.Click += async (_, _) => await RunAsync(() => MoveAsync(usage: false, first: true));
+        openRung.Click += async (_, _) => await RunAsync(OpenRungAsync);
+        usages.CurrentCellChanged += (_, _) => UpdateActions();
+        usages.CellDoubleClick += async (_, e) =>
+        {
+            if (e.RowIndex >= 0 && usages.CurrentCell?.RowIndex == e.RowIndex && openRung.Enabled)
+                await RunAsync(OpenRungAsync);
+        };
         Shown += (_, _) => queries.Focus();
         DisplaySelected();
     }
@@ -167,10 +181,25 @@ internal sealed class LogicTraceBatchForm : WorkspaceForm
     private bool MatchesSnapshot(LogicTraceReport report) =>
         report.ProjectId == project.Id && report.ProjectSha256 == project.CurrentSha256;
 
+    private LogicTraceReport? SelectedReport =>
+        results.SelectedIndex >= 0 && results.SelectedIndex < pages.Length ? pages[results.SelectedIndex].Report : null;
+
+    private LogicUsage? SelectedRung =>
+        usages.CurrentRow?.DataBoundItem is LogicUsage { RungIndex: >= 0 } usage ? usage : null;
+
+    private async Task OpenRungAsync()
+    {
+        if (SelectedRung is not { } usage) return;
+        using var ladder = new LadderForm(client, project, usage);
+        await ladder.LoadInitialRungAsync();
+        if (IsDisposed) return;
+        ladder.ShowDialog(this);
+        status.Text = $"Previewed the saved rung in {usage.Owner}.";
+    }
+
     private void DisplaySelected()
     {
-        var index = results.SelectedIndex;
-        var current = index >= 0 && index < pages.Length ? pages[index].Report : null;
+        var current = SelectedReport;
         usages.DataSource = current?.Usages;
         dependencies.DataSource = current?.Dependencies;
         diagnostics.Text = current is null ? "" : string.Join(Environment.NewLine, current.Diagnostics.Append("").Append(current.Boundary));
@@ -178,9 +207,16 @@ internal sealed class LogicTraceBatchForm : WorkspaceForm
             $"{current.Root}   ·   Usages {Range(current.Offset, current.Usages.Length, current.TotalUsages)}" +
             $"   ·   Dependencies {Range(current.DependencyOffset, current.Dependencies.Length, current.TotalDependencies)}" +
             (current.Partial ? "   ·   Partial coverage" : "") + (current.Limited ? "   ·   Limited" : "");
+        UpdateActions();
+    }
+
+    private void UpdateActions()
+    {
+        var current = SelectedReport;
         nextUsages.Enabled = !busy && current?.NextOffset is not null;
         nextDependencies.Enabled = !busy && current?.NextDependencyOffset is not null;
         reset.Enabled = !busy && current is not null && (current.Offset > 0 || current.DependencyOffset > 0);
+        openRung.Enabled = !busy && SelectedRung is not null;
     }
 
     private static string Range(int offset, int count, int total) => count == 0 ? $"0 shown / {total}" : $"{offset + 1}–{offset + count} / {total}";
@@ -190,7 +226,7 @@ internal sealed class LogicTraceBatchForm : WorkspaceForm
         if (busy) return;
         busy = true;
         queries.Enabled = results.Enabled = run.Enabled = pageSize.Enabled = false;
-        nextUsages.Enabled = nextDependencies.Enabled = reset.Enabled = false;
+        UpdateActions();
         status.Text = "Reading the selected saved revision…";
         try { await operation(); }
         catch (ServiceErrorException ex)
@@ -207,7 +243,7 @@ internal sealed class LogicTraceBatchForm : WorkspaceForm
             if (!IsDisposed)
             {
                 queries.Enabled = results.Enabled = run.Enabled = pageSize.Enabled = true;
-                DisplaySelected();
+                UpdateActions();
             }
         }
     }
@@ -216,10 +252,11 @@ internal sealed class LogicTraceBatchForm : WorkspaceForm
     {
         queries.Rows[0].SetValues("MotorCommand", "MainProgram", "both", "1", "all");
         queries.Rows[1].SetValues("RunPermissive", "MainProgram", "downstream", "1", "read");
+        queries.Rows[2].SetValues("CountResult", "MainProgram", "both", "0", "write");
         pageSize.Value = 1;
         await TraceBatchAsync();
-        if (pages.Length != 2 || pages[0].Report.NextOffset is null || pages[0].Report.NextDependencyOffset is null)
-            throw new InvalidOperationException("Expected two generated trace results and both page cursors.");
+        if (pages.Length != 3 || pages[0].Report.NextOffset is null || pages[0].Report.NextDependencyOffset is null)
+            throw new InvalidOperationException("Expected three generated trace results and both page cursors.");
         await MoveAsync(usage: true, first: false);
         if (pages[0].Report.Offset != 1 || pages[0].Report.DependencyOffset != 0 || pages[1].Report.Offset != 0)
             throw new InvalidOperationException("Paging a usage changed another cursor.");
@@ -229,6 +266,23 @@ internal sealed class LogicTraceBatchForm : WorkspaceForm
         results.SelectedIndex = 1;
         if (pages[1].Report.Root != "Program:MainProgram.RunPermissive" || usages.Rows.Count != 1)
             throw new InvalidOperationException("The second trace did not populate its usage grid.");
+        results.SelectedIndex = 2;
+        usages.CurrentCell = usages.Rows[0].Cells[0];
+        if (!openRung.Enabled || SelectedRung is not { Instruction: "ADD", RungIndex: 1 } selection)
+            throw new InvalidOperationException("The arithmetic write must link to the second saved rung.");
+        using (var ladder = new LadderForm(client, project, selection))
+        {
+            var opened = await ladder.LoadInitialRungAsync();
+            if (opened.Rungs.Single().RawText != "XIC(MotorCommand)ADD(CountInput,1,CountResult);" ||
+                opened.Rungs[0].Diagram is null)
+                throw new InvalidOperationException("The trace must open the correct raw text and ladder diagram.");
+        }
+        using (var stale = new LadderForm(client, project with { CurrentSha256 = new string('0', 64) }, selection))
+        {
+            await RunAsync(async () => { await stale.LoadInitialRungAsync(); });
+            if (!status.Text.Contains("The saved project changed.", StringComparison.Ordinal) || SelectedRung != selection)
+                throw new InvalidOperationException("A stale ladder request must be refused and retain the selected usage.");
+        }
         results.SelectedIndex = 0;
         await MoveAsync(usage: false, first: true);
         if (pages[0].Report.Offset != 0 || pages[0].Report.DependencyOffset != 0)

@@ -63,9 +63,11 @@ workflows → Logic tracing → Batch logic trace**. Fill up to eight rows with 
 tag or inline member/bit, program scope, direction, depth and role. Leave the
 program blank for a controller tag. Use **Trace batch**, then select a result.
 Its usage and dependency pages advance independently. **First pages** resets
-both cursors for that result. The window pins the selected revision and hash;
-refresh the project inventory and reopen the window after the saved revision
-changes.
+both cursors for that result. In **Usages**, select an RLL row and choose
+**Open saved rung**, or double-click the row, to inspect its ladder diagram,
+comment, and raw logic. Structured Text rows retain their source paths in the
+grid. Trace and rung lookup use the same saved project hash. Refresh the
+project inventory and reopen the trace after the saved revision changes.
 
 CLI 2.10.0 and the matching shared service expose `studio_logic_trace_batch` at
 `POST /api/projects/{id}/logic/trace/batch`. Pass one to eight existing trace
