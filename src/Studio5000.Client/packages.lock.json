@@ -17,7 +17,7 @@
         "type": "Project",
         "dependencies": {
           "L5xploderLib": "[1.0.0, )",
-          "Studio5000.Extensibility": "[26.1210.204847, )"
+          "Studio5000.Extensibility": "[26.1210.205724, )"
         }
       },
       "studio5000.extensibility": {
