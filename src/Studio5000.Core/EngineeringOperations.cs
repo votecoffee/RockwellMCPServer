@@ -35,6 +35,7 @@ public static class EngineeringOperations
         add("POST", "/api/projects/{id}/logic/timer-reference-rename-preview", (ProjectService service, string id, TimerReferenceRenameRequest request) => service.PreviewTimerReferenceRename(id, request));
         add("POST", "/api/projects/{id}/logic/selector-refactor-preview", (ProjectService service, string id, SelectorRefactorRequest request) => service.PreviewSelectorRefactor(id, request));
         add("POST", "/api/projects/{id}/logic/trace", (ProjectService service, string id, LogicTraceRequest request) => service.TraceLogic(id, request));
+        add("POST", "/api/projects/{id}/logic/trace/batch", (ProjectService service, string id, LogicTraceBatchRequest request) => service.TraceLogicBatch(id, request));
         add("GET", "/api/diagnostics/captures", (ProjectService service) => service.DiagnosticCaptures());
         add("POST", "/api/diagnostics/captures", (ProjectService service, DiagnosticCaptureRequest request, CancellationToken ct) => service.CaptureDiagnosticValuesAsync(request, ct));
         add("POST", "/api/diagnostics/evaluate", (ProjectService service, RungEvaluationRequest request) => service.EvaluateCapturedRung(request));

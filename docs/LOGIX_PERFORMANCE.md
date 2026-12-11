@@ -65,6 +65,12 @@ registered export and request. Median trace time fell from 2.93 s to 2.61 s
 for repeated short rungs and reduces temporary objects during dependency
 selection. The speedup depends on the rung text and requested trace.
 
+In a separate CLI 2.10.0 check on the same export, four individual trace calls
+in one worker took a median of 6.19 s. The same four queries through
+`studio_logic_trace_batch` took 2.47 s across three paired runs. Both paths
+returned identical ordered results with the same paging. See the
+[batch trace workflow](DIAGNOSTICS.md#trace-several-tags-in-one-scan).
+
 Sergio Gallegos's repeatable saved-project measurements inspired this benchmark.
 The workloads and timings are specific to RockwellMCPServer.
 [Upstream performance report](https://github.com/sergiogallegos/logix-project-mcp/blob/bf8f19e912a9f28274a6704f0db5438b13789e81/docs/performance.md)

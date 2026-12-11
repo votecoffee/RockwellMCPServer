@@ -11,7 +11,7 @@ public sealed class ExtensionCatalogTests
     {
         IWorkspaceExtension[] modules = [new LogixExtension(), new FactoryTalkExtension(), new ViewDesignerExtension(), new WatchesExtension()];
         var operations = modules.SelectMany(x => x.Describe()).ToArray();
-        Assert.Equal(191, operations.Length); Assert.Equal(191, operations.Select(o => o.Name).Distinct().Count());
+        Assert.Equal(192, operations.Length); Assert.Equal(operations.Length, operations.Select(o => o.Name).Distinct().Count());
         foreach (var name in new[] { "studio_protected_dependency_export_plan", "studio_protected_dependency_preview" }) Assert.Equal("preview", operations.Single(o => o.Name == name).Effect);
         Assert.Equal("apply", operations.Single(o => o.Name == "studio_protected_dependency_record").Effect);
         foreach (var name in new[] { "studio_safety_io_static_profiles", "studio_safety_io_static_profile_inspect", "studio_safety_io_static_browse", "studio_safety_io_static_compare" }) Assert.Equal("read", operations.Single(o => o.Name == name).Effect);
@@ -98,7 +98,7 @@ public sealed class ExtensionCatalogTests
         Assert.Equal("apply", operations.Single(o => o.Name == "studio_watch_template_import").Effect);
         Assert.Equal("read", operations.Single(o => o.Name == "studio_watch_rebind_preview").Effect);
         Assert.Equal("apply", operations.Single(o => o.Name == "studio_watch_rebind_apply").Effect);
-        foreach (var name in new[] { "studio_logic_trace", "studio_rung_evaluate", "studio_trend_analyze", "studio_logic_value_merge_preview", "studio_version_compatibility_preview" }) Assert.Equal("read", operations.Single(o => o.Name == name).Effect);
+        foreach (var name in new[] { "studio_logic_trace", "studio_logic_trace_batch", "studio_rung_evaluate", "studio_trend_analyze", "studio_logic_value_merge_preview", "studio_version_compatibility_preview" }) Assert.Equal("read", operations.Single(o => o.Name == name).Effect);
         foreach (var name in new[] { "studio_diagnostic_capture", "studio_diagnostic_trigger_arm", "studio_trend_view_save", "studio_trend_export", "studio_logic_value_merge_apply" }) Assert.Equal("apply", operations.Single(o => o.Name == name).Effect);
         foreach (var name in new[] { "studio_version_compatibility_start", "studio_version_compatibility_readback" }) Assert.Equal("control", operations.Single(o => o.Name == name).Effect);
         foreach (var name in new[] { "studio_validation_profiles", "studio_validation_preview", "studio_validation_receipt" }) Assert.Equal("read", operations.Single(o => o.Name == name).Effect);

@@ -56,6 +56,37 @@ Known literal BTD fields are narrowed to their copied bit ranges, and source/des
 
 The graph reports possible dependencies across routines, using declared member ranges for exact selectors and aggregate edges for base-tag queries. RLL series/branch guards connect reads to possible writes conservatively. Known operand effects include contacts/comparisons, OTE/OTL/OTU/RES, MOV/NOT, arithmetic/bit operations, BTD, COP/CPS/FLL, timers/counters and ONS. Unrecognized effects, expressions, dynamic indices and conditional routine calls remain explicit diagnostics. This does not establish scheduling, scan order, external writers or native compiler binding.
 
+### Trace several tags in one scan
+
+CLI 2.10.0 and the matching shared service expose `studio_logic_trace_batch` at
+`POST /api/projects/{id}/logic/trace/batch`. Pass one to eight existing trace
+queries in `request.queries`, all with the same `expectedSha256`. The service
+builds the dependency graph once and returns one result per query in order.
+Each result keeps its own roles, direction, depth, and page offsets.
+
+For example, the operation arguments below request the same two directional
+views that could be run separately against one registered project:
+
+```json
+{
+  "projectId": "<registered-project-id>",
+  "request": {
+    "queries": [
+      { "expectedSha256": "<saved SHA-256>", "tagName": "RunPermissive",
+        "programName": "MainProgram", "direction": "downstream", "depth": 1, "limit": 20 },
+      { "expectedSha256": "<saved SHA-256>", "tagName": "MotorCommand",
+        "programName": "MainProgram", "direction": "upstream", "depth": 2, "limit": 20 }
+    ]
+  }
+}
+```
+
+Read each `results` entry's own `nextOffset` and `nextDependencyOffset`. Continue
+only the queries that need another page, with their original selectors and
+hash. A bad selector rejects the request and identifies its one-based query
+number. For `logic_trace_batch_limit`, reduce the page sizes or split the
+queries to stay within the 4 MiB reply budget.
+
 Unambiguous AOI call layouts bind ordered required/visible parameters, follow InOut references and expand available RLL bodies, local tags and parameter aliases. EnableIn/EnableOut are excluded from ordinary call operands. Ambiguous layouts, recursion, protected/unavailable bodies and unsupported languages remain unknown. Rockwell documents parameter usage, ordering and aliases in the [AOI Parameters editor](https://www.rockwellautomation.com/en-us/docs/studio-5000-logix-designer/38-01/contents-ditamap/studio-5000-logix-designer/add-on-instructions/edit-an-add-on-instruction/add-on-instruction-definition-editor---parameters.html).
 
 ST coverage classifies a simple leading single assignment with static operands. Compound statements, calls and block-comment routines have unknown effects. It does not infer IF/loop control dependencies. FBD/SFC execution is not evaluated. Searches and results have explicit source/usage/graph/response budgets; depth-limited results set `limited`.

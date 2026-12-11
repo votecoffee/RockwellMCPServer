@@ -146,6 +146,63 @@ public sealed class LogicMemberTraceTests : IDisposable
     }
 
     [Fact]
+    public async Task Trace_batch_matches_ordered_single_results_and_rejects_mixed_hashes()
+    {
+        var project = await Project();
+        var first = new LogicTraceRequest(project.CurrentSha256, "O.Packet.22", Depth: 1, Limit: 1, Role: "write");
+        var next = first with { Offset = 1, DependencyOffset = 1 };
+        var other = new LogicTraceRequest(project.CurrentSha256, "Consumed", Direction: "upstream", Depth: 2);
+        var queries = new[] { next, other, first };
+        var batch = service.TraceLogicBatch(project.Id, new(queries));
+        Assert.Equal(project.CurrentSha256, batch.ProjectSha256);
+        Assert.Equal(3, batch.Results.Length);
+        Assert.Equal(JsonSerializer.Serialize(queries.Select(q => service.TraceLogic(project.Id, q))),
+            JsonSerializer.Serialize(batch.Results));
+
+        Assert.Equal("logic_trace_batch_source", Assert.Throws<OperationException>(() =>
+            service.TraceLogicBatch(project.Id, new([first, other with { ExpectedSha256 = "stale" }]))).Code);
+        var error = Assert.Throws<OperationException>(() =>
+            service.TraceLogicBatch(project.Id, new([first, other with { TagName = "Missing" }])));
+        Assert.Equal("logic_trace_tag", error.Code);
+        Assert.StartsWith("Trace query 2:", error.Message);
+        Assert.Equal("logic_trace_batch_query", Assert.Throws<OperationException>(() =>
+            service.TraceLogicBatch(project.Id, new(Enumerable.Repeat(first, 9).ToArray()))).Code);
+    }
+
+    [Fact]
+    public async Task Trace_batch_bounds_the_combined_payload()
+    {
+        var index = new string('I', 12000);
+        var project = await Project(Enumerable.Repeat($"CustomInstruction(O.Words[{index}]);", 100).ToArray());
+        var request = new LogicTraceRequest(project.CurrentSha256, "O", Depth: 0, Limit: 200, Role: "unknown");
+        Assert.NotEmpty(service.TraceLogic(project.Id, request).Usages);
+        Assert.Equal("logic_trace_batch_limit", Assert.Throws<OperationException>(() =>
+            service.TraceLogicBatch(project.Id, new(Enumerable.Repeat(request, 8).ToArray()))).Code);
+    }
+
+    [Fact]
+    public async Task Trace_batch_keeps_unresolved_alias_diagnostics_local_to_the_query()
+    {
+        var initial = await Project();
+        var source = XDocument.Load(initial.SourcePath);
+        var alias = source.Descendants("Tag").Single(t => (string?)t.Attribute("Name") == "BitAlias");
+        alias.SetAttributeValue("AliasFor", "Missing");
+        var path = Path.Combine(root, "unresolved.L5X");
+        source.Save(path);
+        var project = await service.RegisterAsync(path);
+        var queries = new[]
+        {
+            new LogicTraceRequest(project.CurrentSha256, "BitAlias", Depth: 0),
+            new LogicTraceRequest(project.CurrentSha256, "O", Depth: 0)
+        };
+        var batch = service.TraceLogicBatch(project.Id, new(queries));
+        Assert.Equal(JsonSerializer.Serialize(queries.Select(q => service.TraceLogic(project.Id, q))),
+            JsonSerializer.Serialize(batch.Results));
+        Assert.StartsWith("declaration_missing: Controller.Missing", batch.Results[0].Diagnostics[0]);
+        Assert.DoesNotContain("declaration_missing: Controller.Missing", batch.Results[1].Diagnostics);
+    }
+
+    [Fact]
     public async Task Declared_packed_BIT_target_and_same_word_transfers_keep_the_exact_bit_identity()
     {
         var project = await Project(["OTE(O.PacketFlag);", "BTD(O.Packet,0,O.Packet,22,1);"]);

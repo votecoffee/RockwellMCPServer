@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
@@ -14,6 +15,8 @@ public sealed record LogicTraceReport(string ProjectId, string ProjectSha256, st
     LogicDependency[] Dependencies, string[] Diagnostics, bool Limited, string Boundary,
     int TotalUsages = 0, int Offset = 0, int Limit = 100, int? NextOffset = null,
     int TotalDependencies = 0, int DependencyOffset = 0, int DependencyLimit = 100, int? NextDependencyOffset = null, bool Partial = false);
+public sealed record LogicTraceBatchRequest(LogicTraceRequest[] Queries);
+public sealed record LogicTraceBatchReport(string ProjectId, string ProjectSha256, LogicTraceReport[] Results);
 internal sealed record LogicAddress(string Symbol, string Tag, string? Program, string Member, string[] Aliases, string? Issue = null,
     XElement? Declaration = null);
 
@@ -64,6 +67,8 @@ internal sealed class LogicContext(XDocument document)
 
 public static class LogicTracing
 {
+    internal const int MaximumBatchQueries = 8;
+    private const int MaximumBatchBytes = 4 * 1024 * 1024;
     private const int MaximumUsages = 250_000;
     private const int MaximumDependencies = 500_000;
     private const int MaximumExpandedRungs = 100_000;
@@ -86,28 +91,85 @@ public static class LogicTracing
         foreach (var i in writes.Where(i => i < count)) roles[i] = name is "TON" or "TOF" or "RTO" or "CTU" or "CTD" or "ONS" ? "read-write" : "write";
         return roles;
     }
-    public static LogicTraceReport Trace(ProjectInfo project, XDocument document, LogicTraceRequest request)
+    public static LogicTraceReport Trace(ProjectInfo project, XDocument document, LogicTraceRequest request) =>
+        TraceMany(project, document, [request], batch: false).Single();
+
+    internal static LogicTraceBatchReport TraceBatch(ProjectInfo project, XDocument document, LogicTraceRequest[] queries)
+    {
+        var results = new List<LogicTraceReport>(queries.Length);
+        var bytes = 0;
+        foreach (var trace in TraceMany(project, document, queries, batch: true))
+        {
+            bytes += JsonSerializer.SerializeToUtf8Bytes(trace, ProjectService.Json).Length;
+            if (bytes > MaximumBatchBytes) throw BatchSizeLimit();
+            results.Add(trace);
+        }
+        var report = new LogicTraceBatchReport(project.Id, project.CurrentSha256, results.ToArray());
+        if (JsonSerializer.SerializeToUtf8Bytes(report, ProjectService.Json).Length > MaximumBatchBytes)
+            throw BatchSizeLimit();
+        return report;
+    }
+
+    private static OperationException BatchSizeLimit() =>
+        new("logic_trace_batch_limit", "Combined trace results exceed 4 MiB. Use smaller pages or fewer queries.");
+
+    private static IEnumerable<LogicTraceReport> TraceMany(ProjectInfo project, XDocument document, LogicTraceRequest[] queries, bool batch)
+    {
+        ProjectComparison.ValidateSize(document, ProjectComparison.MaximumAnalysisElements);
+        var context = new LogicContext(document);
+        var regions = new LogicTraceRegions(context);
+        var targets = new (LogicTraceRegion Root, bool Precise, TraceDiagnostics Diagnostics)[queries.Length];
+        var defaultDiagnostics = new TraceDiagnostics(null);
+        var seededDiagnostics = new Dictionary<string, TraceDiagnostics>(StringComparer.Ordinal);
+        for (var i = 0; i < queries.Length; i++)
+        {
+            try
+            {
+                var (root, precise, issue) = ResolveTarget(queries[i], context, regions);
+                var diagnostics = defaultDiagnostics;
+                if (issue is not null && !seededDiagnostics.TryGetValue(issue, out diagnostics))
+                    seededDiagnostics.Add(issue, diagnostics = new(issue));
+                targets[i] = (root, precise, diagnostics);
+            }
+            catch (OperationException ex) when (batch)
+            {
+                throw new OperationException(ex.Code, $"Trace query {i + 1}: {ex.Message}");
+            }
+        }
+        // Requests with the same root diagnostic can share one collector.
+        // Seeding it before scanning preserves the single-query diagnostic cap.
+        var collectors = targets.Select(target => target.Diagnostics).Distinct().ToArray();
+        var (usages, edges) = Scan(context, regions, message =>
+        {
+            foreach (var collector in collectors) collector.Add(message);
+        });
+        for (var i = 0; i < queries.Length; i++)
+        {
+            var (root, precise, diagnostics) = targets[i];
+            yield return LogicTraceResults.Build(project, queries[i], root, precise, usages, edges, diagnostics.Messages, diagnostics.Limited);
+        }
+    }
+
+    private static (LogicTraceRegion Root, bool Precise, string? Issue) ResolveTarget(
+        LogicTraceRequest request, LogicContext context, LogicTraceRegions regions)
     {
         if (request.Depth is < 0 or > 8 || request.Direction is not ("both" or "upstream" or "downstream")) throw new OperationException("logic_trace_query", "Use depth 0..8 and direction both/upstream/downstream.");
         var (tagName, member) = LogicTraceRegions.Selector(request);
         if (request.ProgramName is not null) WatchValidation.Identifier(request.ProgramName);
         LogicTraceResults.Validate(request);
-        ProjectComparison.ValidateSize(document, ProjectComparison.MaximumAnalysisElements); var context = new LogicContext(document);
         if (context.Tag(tagName, request.ProgramName) is null) throw new OperationException("logic_trace_tag", "Select an existing exact tag declaration.");
         var root = context.Resolve((request.ProgramName is null ? "" : "Program:" + request.ProgramName + ".") + tagName + member, null)!;
-        var regions = new LogicTraceRegions(context);
         var rootRegion = regions.Resolve(root);
         var precise = member.Length > 0 || root.Member.Length > 0;
         if (precise && rootRegion.Issue is not null)
             throw new OperationException("logic_trace_selector", "The exact member/bit selector cannot be resolved: " + rootRegion.Issue);
-        var usages = new List<LogicUsage>(); var edges = new List<LogicDependency>(); var issues = new HashSet<string>(StringComparer.Ordinal); var limited = false; var calls = 0; var sourceCharacters = 0;
-        void Issue(string message)
-        {
-            if (message.Length > 2048) { message = message[..2048] + "…"; limited = true; }
-            if (issues.Count < 100) issues.Add(message); else limited = true;
-        }
+        return (rootRegion, precise, root.Issue is null ? null : root.Issue + ": " + root.Symbol);
+    }
+
+    private static (List<LogicUsage> Usages, List<LogicDependency> Edges) Scan(LogicContext context, LogicTraceRegions regions, Action<string> Issue)
+    {
+        var usages = new List<LogicUsage>(); var edges = new List<LogicDependency>(); var calls = 0; var sourceCharacters = 0;
         void Edge(LogicDependency edge) { if (edges.Count >= MaximumDependencies) throw new OperationException("logic_trace_limit", "Trace exceeds 500000 dependencies; use a smaller saved snapshot."); edges.Add(edge); }
-        if (root.Issue is not null) Issue(root.Issue + ": " + root.Symbol);
         IEnumerable<LadderPreview.Part> Flatten(IEnumerable<LadderPreview.Part> parts) => parts.SelectMany(p => p.Legs is null ? new[] { p } : p.Legs.SelectMany(Flatten));
         // Parsed syntax is independent of the rung's location. Resolution,
         // diagnostics and traversal budgets still apply to every occurrence.
@@ -255,7 +317,25 @@ public static class LogicTracing
         }
         foreach (var program in context.Controller.Elements("Programs").Elements("Program"))
         foreach (var routine in program.Elements("Routines").Elements("Routine")) Routine(routine, (string?)program.Attribute("Name"), "Program:" + (string?)program.Attribute("Name"), null, new(StringComparer.OrdinalIgnoreCase));
-        return LogicTraceResults.Build(project, request, rootRegion, precise, usages, edges, issues.ToArray(), limited);
+        return (usages, edges);
+    }
+
+    private sealed class TraceDiagnostics
+    {
+        private readonly HashSet<string> messages = new(StringComparer.Ordinal);
+        public string[] Messages => messages.ToArray();
+        public bool Limited { get; private set; }
+
+        public TraceDiagnostics(string? rootIssue)
+        {
+            if (rootIssue is not null) Add(rootIssue);
+        }
+
+        public void Add(string message)
+        {
+            if (message.Length > 2048) { message = message[..2048] + "…"; Limited = true; }
+            if (messages.Count < 100) messages.Add(message); else Limited = true;
+        }
     }
 }
 
@@ -265,5 +345,17 @@ public sealed partial class ProjectService
     {
         var (project, bytes) = ReadBoundedLogixRevision(id, request.ExpectedSha256);
         return LogicTracing.Trace(project, XmlProjects.ParseForAnalysis(bytes), request);
+    }
+
+    public LogicTraceBatchReport TraceLogicBatch(string id, LogicTraceBatchRequest request)
+    {
+        if (request.Queries is not { Length: >= 1 and <= LogicTracing.MaximumBatchQueries } queries ||
+            queries.Any(query => query is null))
+            throw new OperationException("logic_trace_batch_query", "Supply one to eight trace queries.");
+        var hash = queries[0].ExpectedSha256;
+        if (queries.Any(query => !string.Equals(query.ExpectedSha256, hash, StringComparison.OrdinalIgnoreCase)))
+            throw new OperationException("logic_trace_batch_source", "Every trace query must use the same saved project SHA-256.");
+        var (project, bytes) = ReadBoundedLogixRevision(id, hash);
+        return LogicTracing.TraceBatch(project, XmlProjects.ParseForAnalysis(bytes), queries);
     }
 }
