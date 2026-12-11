@@ -18,8 +18,8 @@ public sealed class DiagnosticsForm : WorkspaceForm
             [A("safety_io_static_profiles", "Discover static profile layouts"), A("safety_io_static_profile_inspect", "Inspect pinned static profile files"), A("safety_io_static_browse", "Decode saved native parameters"), A("safety_io_static_compare", "Compare paired modules and retain receipt")]),
         new("AOI dependencies and fresh preservation", "Pin the reviewed reference and original fresh export. Plan explicit new standard readable RLL AOI/UDT identities, then combine the returned reference additions and edits with a separately reviewed structural scope. Existing tags, configuration and libraries stay fresh. Plan exact device address operands when needed, and compose completed structural receipts back to the original fresh export. Safety overlays remain separately authorized review-only work. No native execution.",
             [A("aoi_dependency_plan", "Plan source-pinned AOI dependencies"), A("aoi_address_plan", "Plan fresh device address operands"), A("structural_edit_preview", "Review the explicit structural batch"), A("structural_edit_apply", "Publish the reviewed candidate"), A("preservation_chain_review", "Compose original-fresh preservation receipt")]),
-        new("Logic tracing", "Select the modified/project snapshot, a tag and optional program. Trace readers/writers and dependencies across routines, aliases and AOI parameters. Review diagnostics for unknown effects, addressing and protected source.",
-            [A("logic_trace", "Trace readers, writers and dependencies")]),
+        new("Logic tracing", "Select the saved project. Trace one tag using the operation editor, or open Batch logic trace to enter up to eight queries and page through each result.",
+            [A("logic_trace", "Trace readers, writers and dependencies"), A("logic_trace_batch", "Batch logic trace…")]),
         new("Timer ownership", "Select a saved project and audit resolved TIMER storage. Multiple direct owners remain flagged across opposite JSR gates. Review caller/guard and AOI-template coverage separately. To preview a private program timer, copy the exact audit hash and owner ID, choose a fresh name and optional same-program consumer routine paths. Review all producer/EN/DN/TT/PRE/ACC/RES references and retained original users. No apply or native work.",
             [A("timer_ownership_audit", "Audit direct timer instruction ownership"), A("timer_reference_rename_preview", "Preview paired timer producer/consumer redirect")]),
         new("Selector refactor preview", "Select a saved program RLL routine/rung in the operation editor and a fresh program tag prefix. Preview current OTE route summaries before the original DINT MOVs and a combined final setup. Review preserved operands/write order and unsupported dependencies. No project changes or native acceptance.",
@@ -87,7 +87,19 @@ public sealed class DiagnosticsForm : WorkspaceForm
         bar.Controls.Add(new Label { Text = "Review the populated arguments before running. Results remain copyable in the operation window.", AutoSize = true, Padding = new(8, 7, 0, 0) });
         Controls.Add(split); Controls.Add(status); Controls.Add(bar); Controls.Add(context); Controls.Add(header);
         workflows.Items.AddRange(Workflows); workflows.SelectedIndexChanged += (_, _) => SelectWorkflow(); workflows.SelectedIndex = 0;
-        open.Click += (_, _) => { if (actions.SelectedItem is ActionItem action) { using var editor = new ExtensionsForm(client, action.Name, Seed(action.Name)); editor.ShowDialog(this); } };
+        open.Click += (_, _) =>
+        {
+            if (actions.SelectedItem is not ActionItem action) return;
+            if (action.Name == "studio_logic_trace_batch")
+            {
+                if (project.SelectedItem is not ProjectInfo snapshot) { status.Text = "Select a saved Logix project first."; return; }
+                using var batch = new LogicTraceBatchForm(client, snapshot, tag.Text.Trim(), program.Text.Trim());
+                batch.ShowDialog(this);
+                return;
+            }
+            using var editor = new ExtensionsForm(client, action.Name, Seed(action.Name));
+            editor.ShowDialog(this);
+        };
         Shown += async (_, _) => { split.SplitterDistance = 280; if (!fixture) await Run(RefreshAsync); };
     }
     private void SelectWorkflow()
@@ -150,6 +162,7 @@ public sealed class DiagnosticsForm : WorkspaceForm
             "studio_timer_reference_rename_preview" => new TimerReferenceRenameRequest(p?.CurrentSha256 ?? "", "", "", "PrivateTimer"),
             "studio_selector_refactor_preview" => new SelectorRefactorRequest(p?.CurrentSha256 ?? "", "/RSLogix5000Content/Controller/Programs/Program[@Name='" + program.Text + "']/Routines/Routine[@Name='main']", 0, "SelectorRoute"),
             "studio_logic_trace" => new LogicTraceRequest(p?.CurrentSha256 ?? "", tag.Text, selectedTag.ProgramName),
+            "studio_logic_trace_batch" => new LogicTraceBatchRequest([new(p?.CurrentSha256 ?? "", tag.Text, selectedTag.ProgramName)]),
             "studio_controller_tag_rename_preview" => rename,
             "studio_controller_tag_rename_apply" => new ControllerTagRenameApplyRequest(rename, ""),
             "studio_project_clone_preview" => clone,
@@ -185,7 +198,7 @@ public sealed class DiagnosticsForm : WorkspaceForm
             "studio_trend_export" => new TrendExportRequest(new(view?.Id ?? "", view?.Revision ?? 0), ""), _ => null
         };
         var seed = new JsonObject(); if (request is not null) seed["request"] = JsonSerializer.SerializeToNode(request, ProjectService.Json);
-        if (operation is "studio_logic_trace" or "studio_selector_refactor_preview" or "studio_timer_ownership_audit" or "studio_timer_reference_rename_preview") seed["projectId"] = p?.Id ?? "";
+        if (operation is "studio_logic_trace" or "studio_logic_trace_batch" or "studio_selector_refactor_preview" or "studio_timer_ownership_audit" or "studio_timer_reference_rename_preview") seed["projectId"] = p?.Id ?? "";
         if (operation.Contains("episode", StringComparison.Ordinal) || operation is "studio_diagnostic_trigger_arm" or "studio_diagnostic_trigger_delete") seed["triggerId"] = trigger?.Definition.Id ?? "";
         if (operation.Contains("episode", StringComparison.Ordinal)) seed["episodeId"] = trigger?.Episodes.FirstOrDefault()?.Id ?? "";
         if (operation is "studio_trend_view_get" or "studio_trend_view_delete") seed["trendId"] = view?.Id ?? "";

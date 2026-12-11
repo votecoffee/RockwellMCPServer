@@ -58,6 +58,15 @@ The graph reports possible dependencies across routines, using declared member r
 
 ### Trace several tags in one scan
 
+In the desktop app, select a saved Logix project and open **Diagnostics &
+workflows → Logic tracing → Batch logic trace**. Fill up to eight rows with a
+tag or inline member/bit, program scope, direction, depth and role. Leave the
+program blank for a controller tag. Use **Trace batch**, then select a result.
+Its usage and dependency pages advance independently. **First pages** resets
+both cursors for that result. The window pins the selected revision and hash;
+refresh the project inventory and reopen the window after the saved revision
+changes.
+
 CLI 2.10.0 and the matching shared service expose `studio_logic_trace_batch` at
 `POST /api/projects/{id}/logic/trace/batch`. Pass one to eight existing trace
 queries in `request.queries`, all with the same `expectedSha256`. The service

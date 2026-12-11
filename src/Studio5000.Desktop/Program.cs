@@ -60,6 +60,27 @@ try
         File.WriteAllText(args[1] + ".json", System.Text.Json.JsonSerializer.Serialize(new { checks, controllerConnectionAttempted = false, nativeBridgeExecuted = false }, ProjectService.Json));
         using var bitmap = new Bitmap(view.Width, view.Height); view.DrawToBitmap(bitmap, new Rectangle(Point.Empty, view.Size)); bitmap.Save(args[1], System.Drawing.Imaging.ImageFormat.Png); view.Close(); return;
     }
+    if (args.Length == 2 && args[0] == "--self-test-batch-trace-workflow")
+    {
+        LogicTraceBatchForm? trace = null;
+        WorkflowValidation.Run(async () =>
+        {
+            var project = await client.PostAsync<ProjectInfo>("/api/projects", new RegisterRequest(Path.Combine(root, "examples", "ConveyorDemo.L5X")));
+            trace = new LogicTraceBatchForm(client, project, "", "") { StartPosition = FormStartPosition.Manual, Location = new(-30000, -30000), ShowInTaskbar = false };
+            trace.Show();
+            await trace.ExerciseWorkflowForTestAsync();
+            var current = await client.GetAsync<ProjectInfo>($"/api/projects/{project.Id}");
+            if (current.Revision != project.Revision || current.CurrentSha256 != project.CurrentSha256)
+                throw new InvalidOperationException("The read-only trace changed the generated project.");
+        });
+        using var view = trace ?? throw new InvalidOperationException("Missing generated batch trace view.");
+        Application.DoEvents();
+        using var image = new Bitmap(view.Width, view.Height);
+        view.DrawToBitmap(image, new Rectangle(Point.Empty, view.Size));
+        image.Save(args[1], System.Drawing.Imaging.ImageFormat.Png);
+        view.Close();
+        return;
+    }
     if (args.Length == 2 && args[0] is "--self-test-diagnostics-workflow" or "--self-test-trend-views-workflow")
     {
         Form? view = null; string[] checks = [];
