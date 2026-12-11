@@ -59,6 +59,12 @@ CLI 2.9.1 enforces the XML limits during loading instead of scanning each
 document before loading it. The two runs returned matching pages and traces,
 including the same XPath selectors and source fingerprints.
 
+A separate run alternated CLI 2.9.1 and 2.9.2 eight times each against the same
+registered export and request. Median trace time fell from 2.93 s to 2.61 s
+(11% lower). All 16 trace payloads matched. The 2.9.2 trace reuses parsed syntax
+for repeated short rungs and reduces temporary objects during dependency
+selection. The speedup depends on the rung text and requested trace.
+
 Sergio Gallegos's repeatable saved-project measurements inspired this benchmark.
 The workloads and timings are specific to RockwellMCPServer.
 [Upstream performance report](https://github.com/sergiogallegos/logix-project-mcp/blob/bf8f19e912a9f28274a6704f0db5438b13789e81/docs/performance.md)

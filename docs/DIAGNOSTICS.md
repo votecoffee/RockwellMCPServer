@@ -29,6 +29,10 @@ Good/missing sample counts exclude session/gap markers. Gaps are reported separa
 
 Trace supports full saved exports up to 64 MiB, 1,000,000 XML elements and 64 nesting levels. The index scans program routines so qualified references and aliases can cross program boundaries. Its separate limits are 16 MiB of source text, 100,000 expanded rungs, 250,000 operand usages and 500,000 dependency edges. Traversal retains at most 1,000 regions and reports `limited` when that budget is reached.
 
+Within a trace, repeated short ladder rungs share parsed syntax. Each occurrence
+is resolved in its own program and AOI context, with its own source selector
+and the same scan limits. The syntax cache is discarded when the trace ends.
+
 Results have independent usage and dependency pages. Use `offset`/`limit` and `dependencyOffset`/`dependencyLimit`, with 1..200 rows per page and default limits of 100. Read `totalUsages`, `totalDependencies`, `nextOffset` and `nextDependencyOffset`. Resume using the returned offsets and the identical query/source hash. Each list also has a 1 MiB byte budget, so a page can be shorter than its row limit. The complete response remains bounded to 4 MiB. `role` accepts `all`, `read`, `write` or `unknown`. Read/write filters include read-write and unknown effects, preserving possible readers/writers for review.
 
 For exact members, usage rows normally cover the selected region. Symbols and dependencies describe the requested traversal. Set `includeRelatedUsages: true` to also page usages of the traversed source/destination regions. Base-tag requests retain the earlier related-usage behavior. `limited` indicates additional pages or unvisited graph coverage. `partial` identifies unresolved effects, layouts, diagnostics or traversal truncation. Each usage retains its original operand, alias chain, instruction ordinal, source selector and declared `region`. Dependencies retain both endpoint regions and their mapping.

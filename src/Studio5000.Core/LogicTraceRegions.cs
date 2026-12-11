@@ -166,6 +166,9 @@ internal sealed class LogicTraceRegions(LogicContext context)
         return to with { BitOffset = (int)position, BitLength = (int)(last - first) };
     }
 
+    internal static bool IsCopy(string instruction) =>
+        instruction.Equals("COP", StringComparison.OrdinalIgnoreCase) || instruction.Equals("CPS", StringComparison.OrdinalIgnoreCase);
+
     internal static LogicTraceRegion Effect(LogicTraceRegion region, LadderPreview.Part part, int operand, LogicTraceRegion? destination)
     {
         if (part.Instruction.Equals("BTD", StringComparison.OrdinalIgnoreCase) && operand is 0 or 2)
@@ -178,7 +181,7 @@ internal sealed class LogicTraceRegions(LogicContext context)
                 return region with { Issue = "btd_range_unknown" };
             return region with { BitOffset = offset, BitLength = Math.Min(count, width - offset) };
         }
-        if ((part.Instruction.Equals("COP", StringComparison.OrdinalIgnoreCase) || part.Instruction.Equals("CPS", StringComparison.OrdinalIgnoreCase)) && operand is 0 or 1)
+        if (IsCopy(part.Instruction) && operand is 0 or 1)
         {
             var width = CopyWidth(region.DataType); var destinationWidth = CopyWidth(destination?.DataType);
             if (region.Issue is null && destination?.Issue is null && part.Operands.Length == 3 && Number(part.Operands[2], out var count) &&

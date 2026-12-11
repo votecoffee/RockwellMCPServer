@@ -21,8 +21,12 @@ internal static class LogicTraceResults
         var truncated = false;
         LogicTraceRegion From(LogicDependency edge) => precise ? edge.FromRegion ?? new(edge.From, "", Issue: "region_unavailable") : new(edge.From, "");
         LogicTraceRegion To(LogicDependency edge) => precise ? edge.ToRegion ?? new(edge.To, "", Issue: "region_unavailable") : new(edge.To, "");
-        var outgoing = edges.ToLookup(e => From(e).Symbol, StringComparer.OrdinalIgnoreCase);
-        var incoming = edges.ToLookup(e => To(e).Symbol, StringComparer.OrdinalIgnoreCase);
+        string FromSymbol(LogicDependency edge) => precise ? edge.FromRegion?.Symbol ?? edge.From : edge.From;
+        string ToSymbol(LogicDependency edge) => precise ? edge.ToRegion?.Symbol ?? edge.To : edge.To;
+        var outgoing = request.Depth > 0 && request.Direction != "upstream"
+            ? edges.ToLookup(FromSymbol, StringComparer.OrdinalIgnoreCase) : null;
+        var incoming = request.Depth > 0 && request.Direction != "downstream"
+            ? edges.ToLookup(ToSymbol, StringComparer.OrdinalIgnoreCase) : null;
         for (var depth = 0; depth < request.Depth; depth++)
         {
             var next = new HashSet<LogicTraceRegion>();
@@ -34,29 +38,40 @@ internal static class LogicTraceResults
             }
             foreach (var selected in frontier)
             {
-                if (request.Direction != "upstream")
+                if (outgoing is not null)
                     foreach (var edge in outgoing[selected.Symbol]) Add(LogicTraceRegions.Map(selected, From(edge), To(edge), precise ? edge.Mapping : null));
-                if (request.Direction != "downstream")
+                if (incoming is not null)
                     foreach (var edge in incoming[selected.Symbol]) Add(LogicTraceRegions.Map(selected, To(edge), From(edge), precise ? edge.Mapping : null));
             }
             visited.UnionWith(next); frontier = next.ToArray();
             if (frontier.Length == 0) break;
         }
         var bySymbol = visited.ToLookup(v => v.Symbol, StringComparer.OrdinalIgnoreCase);
-        bool Contains(LogicTraceRegion region) => bySymbol[region.Symbol].Any(v => LogicTraceRegions.Overlaps(v, region));
+        bool Contains(string symbol, LogicTraceRegion? region)
+        {
+            if (!bySymbol.Contains(symbol)) return false;
+            if (!precise) return true;
+            region ??= new(symbol, "", Issue: "region_unavailable");
+            return bySymbol[symbol].Any(v => LogicTraceRegions.Overlaps(v, region));
+        }
+        bool ContainsFrom(LogicDependency edge) => Contains(FromSymbol(edge), edge.FromRegion);
+        bool ContainsTo(LogicDependency edge) => Contains(ToSymbol(edge), edge.ToRegion);
         bool Role(LogicUsage usage) => request.Role == "all" || usage.Role == request.Role ||
             (usage.Role is "unknown" or "read-write" && request.Role is "read" or "write");
         bool SelectUsage(LogicUsage usage)
         {
             if (!Role(usage)) return false;
-            var region = precise ? usage.Region ?? new(usage.Symbol, "", Issue: "region_unavailable") : new(usage.Symbol, "");
-            return (request.IncludeRelatedUsages ?? !precise) ? Contains(region) : LogicTraceRegions.Overlaps(root, region);
+            if (request.IncludeRelatedUsages ?? !precise)
+                return Contains(precise ? usage.Region?.Symbol ?? usage.Symbol : usage.Symbol, usage.Region);
+            return precise
+                ? LogicTraceRegions.Overlaps(root, usage.Region ?? new(usage.Symbol, "", Issue: "region_unavailable"))
+                : LogicContext.Same(root.Symbol, usage.Symbol);
         }
         var usagePage = Page(usages.Where(SelectUsage), request.Offset, request.Limit);
-        var dependencyPage = Page(edges.Where(e => Contains(From(e)) && Contains(To(e))), request.DependencyOffset, request.DependencyLimit);
+        var dependencyPage = Page(edges.Where(e => ContainsFrom(e) && ContainsTo(e)), request.DependencyOffset, request.DependencyLimit);
         limited |= truncated || usagePage.Next is not null || dependencyPage.Next is not null ||
-            edges.Any(e => request.Direction != "upstream" && Contains(From(e)) && !Contains(To(e)) ||
-                request.Direction != "downstream" && Contains(To(e)) && !Contains(From(e)));
+            edges.Any(e => request.Direction != "upstream" && ContainsFrom(e) && !ContainsTo(e) ||
+                request.Direction != "downstream" && ContainsTo(e) && !ContainsFrom(e));
         var diagnostics = truncated ? issues.Take(99).Append("traversal_symbol_limit: 1000 selected regions; use a lower depth or a narrower member.").ToArray() : issues;
         var partial = truncated || diagnostics.Length > 0 || visited.Any(v => v.Issue is not null) ||
             usages.Any(u => SelectUsage(u) && (u.Role == "unknown" || u.Region?.Issue is not null));

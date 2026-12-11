@@ -67,6 +67,8 @@ public static class LogicTracing
     private const int MaximumUsages = 250_000;
     private const int MaximumDependencies = 500_000;
     private const int MaximumExpandedRungs = 100_000;
+    private const int MaximumCachedRungs = 1024;
+    private const int MaximumCachedRungLength = 512;
     public const string Boundary = "Conservative saved-project dependency analysis. Exact members/bits use declared layouts, aliases and known BTD/COP/CPS ranges. Unknown copy packing/lengths and dynamic or unsupported effects stay explicit possible effects. Source-bound usage/dependency pages describe possible reads and writes; scheduling, indirect dispatch, external writers, live values and native compiler binding require separate evidence.";
     internal static string[] Roles(string instruction, int count)
     {
@@ -107,6 +109,9 @@ public static class LogicTracing
         void Edge(LogicDependency edge) { if (edges.Count >= MaximumDependencies) throw new OperationException("logic_trace_limit", "Trace exceeds 500000 dependencies; use a smaller saved snapshot."); edges.Add(edge); }
         if (root.Issue is not null) Issue(root.Issue + ": " + root.Symbol);
         IEnumerable<LadderPreview.Part> Flatten(IEnumerable<LadderPreview.Part> parts) => parts.SelectMany(p => p.Legs is null ? new[] { p } : p.Legs.SelectMany(Flatten));
+        // Parsed syntax is independent of the rung's location. Resolution,
+        // diagnostics and traversal budgets still apply to every occurrence.
+        var rungSyntax = new Dictionary<string, LadderPreview.Part[]>(StringComparer.Ordinal);
         var definitions = context.Controller.Elements("AddOnInstructionDefinitions").Elements("AddOnInstructionDefinition").ToDictionary(a => (string)a.Attribute("Name")!, StringComparer.OrdinalIgnoreCase);
         void Routine(XElement routine, string? program, string owner, Dictionary<string, LogicAddress>? bindings, HashSet<string> active)
         {
@@ -159,7 +164,16 @@ public static class LogicTracing
                 var path = contentPath + $"/Rung[{++rungOrdinal}]"; var text = (string?)rung.Element("Text") ?? "";
                 if ((sourceCharacters += text.Length) > 16 * 1024 * 1024 || ++calls > MaximumExpandedRungs) throw new OperationException("logic_trace_limit", "Trace exceeds 16 MiB source or 100000 expanded rungs.");
                 LadderPreview.Part[] parts;
-                try { parts = Flatten(LadderPreview.ParseLogic(text)).ToArray(); }
+                try
+                {
+                    if (!rungSyntax.TryGetValue(text, out var parsed))
+                    {
+                        parsed = Flatten(LadderPreview.ParseLogic(text)).ToArray();
+                        if (text.Length <= MaximumCachedRungLength && rungSyntax.Count < MaximumCachedRungs)
+                            rungSyntax.Add(text, parsed);
+                    }
+                    parts = parsed;
+                }
                 catch (OperationException ex) { Issue(ex.Code + ": " + path); index++; continue; }
                 var local = new List<LogicUsage>();
                 var instructionIndex = 0;
@@ -209,7 +223,8 @@ public static class LogicTracing
                         }
                     }
                     else if (roles.Any(r => r == "unknown")) Issue("instruction_effect_unknown: " + part.Instruction + ": " + path);
-                    var destination = part.Operands.Length > 1 ? context.Resolve(part.Operands[1], program, bindings) : null;
+                    var destination = part.Operands.Length > 1 && LogicTraceRegions.IsCopy(part.Instruction) &&
+                        context.Resolve(part.Operands[1], program, bindings) is { } copyTarget ? regions.Resolve(copyTarget) : null;
                     for (var i = 0; i < part.Operands.Length; i++)
                     {
                         var address = context.Resolve(part.Operands[i], program, bindings);
@@ -217,7 +232,7 @@ public static class LogicTracing
                         var role = roles[i];
                         if (address.Issue is not null) Issue(address.Issue + ": " + part.Operands[i]);
                         if (Regex.IsMatch(address.Member, @"\[[^\]]*[A-Za-z_][^\]]*\]")) { role = "unknown"; Issue("dynamic_address_unknown: " + part.Operands[i]); }
-                        var region = LogicTraceRegions.Effect(regions.Resolve(address), part, i, destination is null ? null : regions.Resolve(destination));
+                        var region = LogicTraceRegions.Effect(regions.Resolve(address), part, i, destination);
                         if (region.Issue is not null) Issue(region.Issue + ": " + path + ": " + part.Instruction);
                         local.Add(new(address.Symbol, part.Operands[i], role, part.Instruction, ownerPath, routinePath, path, index, address.Aliases, region, instructionIndex));
                     }

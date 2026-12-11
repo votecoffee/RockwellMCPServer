@@ -50,6 +50,34 @@ public sealed class LogicDiagnosticsTests : IDisposable
         Assert.Contains(report.Diagnostics, d => d.Contains("instruction_effect_unknown"));
     }
     [Fact]
+    public async Task Identical_rungs_keep_each_program_binding_and_source_position()
+    {
+        const string repeated = "XIC(Alias)OTE(Output);";
+        var p = await Project(repeated);
+        var source = XDocument.Load(p.SourcePath);
+        var original = source.Descendants("Program").Single();
+        var other = new XElement(original);
+        other.SetAttributeValue("Name", "Other");
+        other.Descendants("Tag").Single(t => (string?)t.Attribute("Name") == "Alias").SetAttributeValue("AliasFor", "Ready");
+        original.AddAfterSelf(other);
+        var path = Path.Combine(root, "repeated.L5X");
+        source.Save(path);
+        var pair = await service.RegisterAsync(path);
+
+        LogicUsage[] AliasReads(string name, string scope) => service.TraceLogic(pair.Id, new(pair.CurrentSha256, name, scope, Depth: 0))
+            .Usages.Where(u => u.Operand == "Alias").ToArray();
+        var example = AliasReads("Enable", "Example");
+        var redirected = AliasReads("Ready", "Other");
+        Assert.Empty(AliasReads("Enable", "Other"));
+        Assert.Equal(new[] { 6, 8 }, example.Select(u => u.RungIndex));
+        Assert.Equal(new[] { 6, 8 }, redirected.Select(u => u.RungIndex));
+        Assert.All(example, u => Assert.Equal("Program:Example.Enable", u.Symbol));
+        Assert.All(redirected, u => Assert.Equal("Program:Other.Ready", u.Symbol));
+        var rows = example.Concat(redirected).ToArray();
+        Assert.Equal(4, rows.Select(u => u.SourceXPath).Distinct().Count());
+        Assert.All(rows, u => Assert.Equal(repeated, XmlProjects.Select(source, u.SourceXPath).Element("Text")!.Value));
+    }
+    [Fact]
     public async Task TraceReportsMissingDynamicOrAmbiguousOperandsAndDepthLimits()
     {
         var p = await Project("GateType(Gate,Enable)XIC(Ready[Index])OTE(Output);");
