@@ -103,11 +103,44 @@ public sealed class LadderPreviewTests
     {
         var root = Path.Combine(Path.GetTempPath(), "RockwellLadderTests", Guid.NewGuid().ToString("N")); Directory.CreateDirectory(root);
         var source = Path.Combine(root, "fixture.l5x");
-        File.WriteAllText(source, "<RSLogix5000Content><Controller><Programs><Program Name='Example'><Routines><Routine Name='Main' Type='RLL'><RLLContent><Rung Number='0'><Text>XIC(A)OTE(B);</Text></Rung></RLLContent></Routine><Routine Name='Other' Type='ST'/></Routines></Program></Programs></Controller></RSLogix5000Content>");
+        File.WriteAllText(source, """
+            <RSLogix5000Content><Controller><Programs><Program Name='Example'><Routines>
+              <Routine Name='Main' Type='RLL'>
+                <RLLContent OnlineEditType='Original'>
+                  <Rung Number='0'><Text>XIC(A)OTE(B);</Text></Rung>
+                  <Rung Number='1'><Text>NOP();</Text></Rung>
+                </RLLContent>
+                <RLLContent OnlineEditType='Pending'>
+                  <Rung Number='0'><Text>XIO(C)OTE(B);</Text></Rung>
+                </RLLContent>
+              </Routine>
+              <Routine Name='Other' Type='ST'><STContent><Line Number='0'>B := C;</Line></STContent></Routine>
+            </Routines></Program></Programs></Controller></RSLogix5000Content>
+            """);
         using var service = new ProjectService(new ServiceOptions { StateDirectory = Path.Combine(root, "state"), AllowedRoots = [root] });
         var project = await service.RegisterAsync(source); var before = File.ReadAllBytes(source);
-        var report = service.PreviewLadder(project.Id, new(project.CurrentSha256, "//Routine[@Name='Main']"));
-        Assert.Equal(2, Assert.Single(report.Rungs).Diagram!.Nodes.Length); Assert.Equal(before, File.ReadAllBytes(source));
+        var report = service.PreviewLadder(project.Id, new(project.CurrentSha256, "//Routine[@Name='Main']", Limit: 1));
+        Assert.Equal(2, Assert.Single(report.Rungs).Diagram!.Nodes.Length);
+        const string main = "/RSLogix5000Content[1]/Controller[1]/Programs[1]/Program[1]/Routines[1]/Routine[1]";
+        const string pending = main + "/RLLContent[2]/Rung[1]";
+        var exact = new LadderPreviewRequest(project.CurrentSha256, Limit: 1, RungXPath: pending);
+        var located = service.PreviewLadder(project.Id, exact);
+        Assert.Equal(main, located.RoutineXPath);
+        Assert.Equal(2, located.Offset);
+        Assert.Equal(3, located.Total);
+        var rung = Assert.Single(located.Rungs);
+        Assert.Equal(2, rung.Index);
+        Assert.Equal("0", rung.Number);
+        Assert.Equal("Pending", rung.OnlineEditType);
+        Assert.Equal("XIO(C)OTE(B);", rung.RawText);
+        Assert.Equal(before, File.ReadAllBytes(source));
+        Assert.Equal("stale_revision", Assert.Throws<OperationException>(() => service.PreviewLadder(project.Id, exact with { ExpectedSha256 = "stale" })).Code);
+        Assert.Equal("invalid_ladder_query", Assert.Throws<OperationException>(() => service.PreviewLadder(project.Id, exact with { Offset = 1 })).Code);
+        Assert.Equal("invalid_ladder_query", Assert.Throws<OperationException>(() => service.PreviewLadder(project.Id, exact with { RoutineXPath = main })).Code);
+        Assert.Equal("invalid_ladder_query", Assert.Throws<OperationException>(() => service.PreviewLadder(project.Id,
+            exact with { RungXPath = main.Replace("Routine[1]", "Routine[2]") + "/STContent[1]/Line[1]" })).Code);
+        Assert.Equal("invalid_ladder_query", Assert.Throws<OperationException>(() => service.PreviewLadder(project.Id, exact with { RungXPath = "//Rung[1]" })).Code);
+        Assert.Equal("ambiguous_target", Assert.Throws<OperationException>(() => service.PreviewLadder(project.Id, exact with { RungXPath = pending.Replace("Rung[1]", "Rung[2]") })).Code);
         Assert.Equal("stale_revision", Assert.Throws<OperationException>(() => service.PreviewLadder(project.Id, new("stale", "//Routine"))).Code);
         Assert.Equal("not_ladder", Assert.Throws<OperationException>(() => service.PreviewLadder(project.Id, new(project.CurrentSha256, "//Routine[@Name='Other']"))).Code);
     }

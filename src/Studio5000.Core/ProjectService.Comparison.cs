@@ -4,11 +4,18 @@ public sealed partial class ProjectService
 {
     public LadderPreviewReport PreviewLadder(string id, LadderPreviewRequest request)
     {
-        var project = Get(id); Expect(project, request.ExpectedSha256);
-        if (project.Kind != "logix") throw new OperationException("not_logix", "Select a registered Logix snapshot.");
+        var (project, bytes) = ReadBoundedLogixRevision(id, request.ExpectedSha256);
+        if (request.RungXPath is { } rungXPath)
+        {
+            if (request.RoutineXPath is not null || request.Offset != 0 ||
+                LadderPreview.RungRoutineXPath(rungXPath) is not { } routineXPath)
+                throw new OperationException("invalid_ladder_query", "Use one exact positional RLL rung path with no routine selector or offset.");
+            var rung = XmlProjects.Select(XmlProjects.ParseForAnalysis(bytes), rungXPath);
+            return LadderPreview.Locate(project, rung, request, routineXPath);
+        }
         if (string.IsNullOrWhiteSpace(request.RoutineXPath) || request.RoutineXPath.Length > 8192)
             throw new OperationException("invalid_ladder_query", "Provide an exact routine selector up to 8192 characters.");
-        var document = XmlProjects.Parse(File.ReadAllBytes(RevisionFile(id, project.Revision)));
+        var document = XmlProjects.Parse(bytes);
         var routine = XmlProjects.Select(document, request.RoutineXPath);
         if (routine.Name != "Routine" || (string?)routine.Attribute("Type") != "RLL")
             throw new OperationException("not_ladder", "Select exactly one RLL routine.");

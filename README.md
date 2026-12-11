@@ -316,7 +316,7 @@ XML checks, file comparisons and successful SDK calls do not establish native HM
 | [Codex integration](docs/CODEX_INTEGRATION.md) | Standalone plugin packaging, app discovery and versioned workflow guides |
 | [Optional app framework](docs/FRAMEWORK.md) | Separate host package, pinned dependencies, backend publication, isolation and verification boundaries |
 | [Logix SDK](docs/SDK.md) | Bound catalog, native jobs and controller target policies |
-| [Diagnostics and trends](docs/DIAGNOSTICS.md) | Logic tracing, captured conditions, trigger windows, saved trend results, baseline merging and native compatibility |
+| [Diagnostics and trends](docs/DIAGNOSTICS.md) | Logic tracing with saved-rung links from usages and dependencies, captured conditions, trigger windows, saved trend results, baseline merging and native compatibility |
 | [Multilingual documentation](docs/PROJECT_DOCUMENTATION.md) | Explicit languages, tag/rung/component comments, reviewed updates and text extraction |
 | [HMI multilingual text](docs/HMI_LANGUAGES.md) | FactoryTalk ME/SE and View Designer language workspaces, native-file export and re-export comparison |
 | [Concurrent requests and transactions](docs/CONCURRENCY_TRANSACTIONS.md) | Resource scheduling, parallel MCP workers, private stages, atomic workspace commit and restart recovery |

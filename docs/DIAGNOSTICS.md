@@ -63,11 +63,15 @@ workflows → Logic tracing → Batch logic trace**. Fill up to eight rows with 
 tag or inline member/bit, program scope, direction, depth and role. Leave the
 program blank for a controller tag. Use **Trace batch**, then select a result.
 Its usage and dependency pages advance independently. **First pages** resets
-both cursors for that result. In **Usages**, select an RLL row and choose
+both cursors for that result. In **Usages** or **Dependencies**, select an RLL row and choose
 **Open saved rung**, or double-click the row, to inspect its ladder diagram,
-comment, and raw logic. Structured Text rows retain their source paths in the
-grid. Trace and rung lookup use the same saved project hash. Refresh the
+comment, and raw logic. Structured Text rows show their source paths in the
+grid with the ladder action disabled. Trace and rung lookup use the same saved project hash. Refresh the
 project inventory and reopen the trace after the saved revision changes.
+
+In CLI 2.11.0, pass a ladder dependency's `sourceXPath` as `request.rungXPath`
+to `studio_ladder_preview`. Use the trace's project ID and SHA-256 and set
+`limit: 1` to return that rung. See the [ladder preview contract](PROJECT_REVIEW.md#ladder-previews).
 
 CLI 2.10.0 and the matching shared service expose `studio_logic_trace_batch` at
 `POST /api/projects/{id}/logic/trace/batch`. Pass one to eight existing trace

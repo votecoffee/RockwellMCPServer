@@ -1,11 +1,12 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using System.ComponentModel.DataAnnotations;
 
 namespace Studio5000.Core;
 
-public sealed record LadderPreviewRequest(string ExpectedSha256, string RoutineXPath, [property: Range(0, 100000)] int Offset = 0,
-    [property: Range(1, 20)] int Limit = 5, bool IncludeDrawings = true);
+public sealed record LadderPreviewRequest(string ExpectedSha256, string? RoutineXPath = null, [property: Range(0, 100000)] int Offset = 0,
+    [property: Range(1, 20)] int Limit = 5, bool IncludeDrawings = true, string? RungXPath = null);
 public sealed record LadderNode(int Id, string Kind, string Instruction, string[] Operands, int X, int Y, int Width, int Height);
 public sealed record LadderWire(int X1, int Y1, int X2, int Y2);
 public sealed record LadderDiagram(int Width, int Height, LadderNode[] Nodes, LadderWire[] Wires, string Svg);
@@ -16,6 +17,27 @@ public sealed record LadderPreviewReport(ProjectInfo Project, string RoutineXPat
 
 public static class LadderPreview
 {
+    private const string Position = @"\[[1-9][0-9]*\]";
+    private static readonly Regex RungPath = new(
+        $@"\A(?<routine>/RSLogix5000Content\[1\]/Controller{Position}/(?:Programs{Position}/Program{Position}|AddOnInstructionDefinitions{Position}/AddOnInstructionDefinition{Position})/Routines{Position}/Routine{Position})/RLLContent{Position}/Rung{Position}\z",
+        RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
+
+    public static string? RungRoutineXPath(string? rungXPath)
+    {
+        if (rungXPath is null or { Length: > 8192 }) return null;
+        var match = RungPath.Match(rungXPath);
+        return match.Success ? match.Groups["routine"].Value : null;
+    }
+
+    internal static LadderPreviewReport Locate(ProjectInfo project, XElement rung, LadderPreviewRequest request, string routineXPath)
+    {
+        if (rung.Name != "Rung" || rung.Parent is not { } content || content.Name != "RLLContent" ||
+            content.Parent is not { } routine || routine.Name != "Routine" || (string?)routine.Attribute("Type") != "RLL")
+            throw new OperationException("not_ladder", "Select one Rung directly in an RLL routine.");
+        var offset = content.ElementsBeforeSelf("RLLContent").Elements("Rung").Count() + rung.ElementsBeforeSelf("Rung").Count();
+        return Build(project, routine, request with { RoutineXPath = routineXPath, Offset = offset });
+    }
+
     internal sealed record Part(string Instruction, string[] Operands, List<List<Part>>? Legs = null);
     internal static List<Part> ParseLogic(string text) => new Parser(text).Parse();
     private sealed class Parser(string text)
@@ -206,7 +228,7 @@ public static class LadderPreview
             return new LadderRungPreview(request.Offset + i, (string?)rung.Attribute("Number"), (string?)rung.Parent?.Attribute("OnlineEditType"),
                 text.Length > 65536 ? text[..65536] : text, text.Length > 65536, comment.Length > 4096 ? comment[..4096] : comment, comment.Length > 4096, status, diagnostics, diagram);
         }).ToArray();
-        var result = new LadderPreviewReport(project, request.RoutineXPath, all.Length, request.Offset, request.Limit, rows,
+        var result = new LadderPreviewReport(project, request.RoutineXPath ?? XmlProjects.PathOf(routine), all.Length, request.Offset, request.Limit, rows,
             (request.IncludeDrawings ? "Read-only structural rendering of balanced instruction calls and bracket or BST/NXB/BND branches. Unknown instructions/AOIs are generic blocks; operands are preserved, not evaluated. " : "Text-only saved source/comments; parsing and drawing generation are not performed. ") + "No instruction validation, live power-flow, simulation, native Studio acceptance or controller connection.");
         if (JsonSerializer.SerializeToUtf8Bytes(result, ProjectService.Json).Length > 4 * 1024 * 1024)
             throw new OperationException("ladder_page_too_large", "Ladder preview exceeds 4 MiB; request a smaller limit.");

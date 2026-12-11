@@ -21,6 +21,7 @@ internal sealed class LogicTraceBatchForm : WorkspaceForm
     private readonly Button nextDependencies = new() { Text = "Next dependencies", AutoSize = true };
     private readonly Button reset = new() { Text = "First pages", AutoSize = true };
     private readonly Button openRung = new() { Text = "Open saved rung…", AutoSize = true };
+    private readonly Button openDependencyRung = new() { Text = "Open saved rung…", AutoSize = true };
     private readonly Label summary = new() { Dock = DockStyle.Fill, AutoEllipsis = true, Padding = new(4, 5, 4, 0) };
     private readonly Label status = new() { Dock = DockStyle.Fill, AutoEllipsis = true, Padding = new(4) };
     private Page[] pages = [];
@@ -49,8 +50,6 @@ internal sealed class LogicTraceBatchForm : WorkspaceForm
             row.HeaderCell.Value = (index + 1).ToString(CultureInfo.InvariantCulture);
         }
 
-        usages.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-        usages.MultiSelect = false;
         usages.Columns.AddRange(TextColumn("Role", nameof(LogicUsage.Role), 12), TextColumn("Instruction", nameof(LogicUsage.Instruction), 14),
             TextColumn("Operand", nameof(LogicUsage.Operand), 22), TextColumn("Owner", nameof(LogicUsage.Owner), 26),
             TextColumn("Source XPath", nameof(LogicUsage.SourceXPath), 35));
@@ -61,10 +60,10 @@ internal sealed class LogicTraceBatchForm : WorkspaceForm
         {
             var tab = new TabPage(title); tab.Controls.Add(child); tabs.TabPages.Add(tab);
         }
-        var usageActions = Bar(openRung);
-        usageActions.Dock = DockStyle.Bottom;
-        usageActions.Height = 36;
-        tabs.TabPages[0].Controls.Add(usageActions);
+        WireRungAction(tabs.TabPages[0], usages, openRung, () =>
+            SelectedRung is { } usage ? new LadderForm(client, project, usage) : null);
+        WireRungAction(tabs.TabPages[1], dependencies, openDependencyRung, () =>
+            SelectedDependencyRung is { } path ? new LadderForm(client, project, path) : null);
 
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new(12), ColumnCount = 1, RowCount = 8 };
         foreach (var height in new[] { 29, 27, 246, 42, 40, 32 }) layout.RowStyles.Add(new(SizeType.Absolute, height));
@@ -86,13 +85,6 @@ internal sealed class LogicTraceBatchForm : WorkspaceForm
         nextUsages.Click += async (_, _) => await RunAsync(() => MoveAsync(usage: true, first: false));
         nextDependencies.Click += async (_, _) => await RunAsync(() => MoveAsync(usage: false, first: false));
         reset.Click += async (_, _) => await RunAsync(() => MoveAsync(usage: false, first: true));
-        openRung.Click += async (_, _) => await RunAsync(OpenRungAsync);
-        usages.CurrentCellChanged += (_, _) => UpdateActions();
-        usages.CellDoubleClick += async (_, e) =>
-        {
-            if (e.RowIndex >= 0 && usages.CurrentCell?.RowIndex == e.RowIndex && openRung.Enabled)
-                await RunAsync(OpenRungAsync);
-        };
         Shown += (_, _) => queries.Focus();
         DisplaySelected();
     }
@@ -116,6 +108,23 @@ internal sealed class LogicTraceBatchForm : WorkspaceForm
         var panel = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
         panel.Controls.AddRange(controls);
         return panel;
+    }
+
+    private void WireRungAction(TabPage tab, DataGridView grid, Button button, Func<LadderForm?> createLadder)
+    {
+        var actions = Bar(button);
+        actions.Dock = DockStyle.Bottom;
+        actions.Height = 36;
+        tab.Controls.Add(actions);
+        grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+        grid.MultiSelect = false;
+        grid.CurrentCellChanged += (_, _) => UpdateActions();
+        button.Click += async (_, _) => await RunAsync(() => OpenRungAsync(createLadder()));
+        grid.CellDoubleClick += async (_, e) =>
+        {
+            if (e.RowIndex >= 0 && grid.CurrentCell?.RowIndex == e.RowIndex && button.Enabled)
+                await RunAsync(() => OpenRungAsync(createLadder()));
+        };
     }
 
     private LogicTraceRequest[] ReadQueries()
@@ -187,14 +196,20 @@ internal sealed class LogicTraceBatchForm : WorkspaceForm
     private LogicUsage? SelectedRung =>
         usages.CurrentRow?.DataBoundItem is LogicUsage { RungIndex: >= 0 } usage ? usage : null;
 
-    private async Task OpenRungAsync()
+    private string? SelectedDependencyRung =>
+        dependencies.CurrentRow?.DataBoundItem is LogicDependency { SourceXPath: var path } &&
+        LadderPreview.RungRoutineXPath(path) is not null ? path : null;
+
+    private async Task OpenRungAsync(LadderForm? ladder)
     {
-        if (SelectedRung is not { } usage) return;
-        using var ladder = new LadderForm(client, project, usage);
-        await ladder.LoadInitialRungAsync();
-        if (IsDisposed) return;
-        ladder.ShowDialog(this);
-        status.Text = $"Previewed the saved rung in {usage.Owner}.";
+        if (ladder is null) return;
+        using (ladder)
+        {
+            var opened = await ladder.LoadInitialRungAsync();
+            if (IsDisposed) return;
+            ladder.ShowDialog(this);
+            status.Text = $"Previewed saved rung {opened.Rungs[0].Number ?? (opened.Offset + 1).ToString(CultureInfo.InvariantCulture)}.";
+        }
     }
 
     private void DisplaySelected()
@@ -217,6 +232,7 @@ internal sealed class LogicTraceBatchForm : WorkspaceForm
         nextDependencies.Enabled = !busy && current?.NextDependencyOffset is not null;
         reset.Enabled = !busy && current is not null && (current.Offset > 0 || current.DependencyOffset > 0);
         openRung.Enabled = !busy && SelectedRung is not null;
+        openDependencyRung.Enabled = !busy && SelectedDependencyRung is not null;
     }
 
     private static string Range(int offset, int count, int total) => count == 0 ? $"0 shown / {total}" : $"{offset + 1}–{offset + count} / {total}";
@@ -253,10 +269,11 @@ internal sealed class LogicTraceBatchForm : WorkspaceForm
         queries.Rows[0].SetValues("MotorCommand", "MainProgram", "both", "1", "all");
         queries.Rows[1].SetValues("RunPermissive", "MainProgram", "downstream", "1", "read");
         queries.Rows[2].SetValues("CountResult", "MainProgram", "both", "0", "write");
+        queries.Rows[3].SetValues("CountResult", "MainProgram", "upstream", "1", "all");
         pageSize.Value = 1;
         await TraceBatchAsync();
-        if (pages.Length != 3 || pages[0].Report.NextOffset is null || pages[0].Report.NextDependencyOffset is null)
-            throw new InvalidOperationException("Expected three generated trace results and both page cursors.");
+        if (pages.Length != 4 || pages[0].Report.NextOffset is null || pages[0].Report.NextDependencyOffset is null)
+            throw new InvalidOperationException("Expected four generated trace results and both page cursors.");
         await MoveAsync(usage: true, first: false);
         if (pages[0].Report.Offset != 1 || pages[0].Report.DependencyOffset != 0 || pages[1].Report.Offset != 0)
             throw new InvalidOperationException("Paging a usage changed another cursor.");
@@ -282,6 +299,16 @@ internal sealed class LogicTraceBatchForm : WorkspaceForm
             await RunAsync(async () => { await stale.LoadInitialRungAsync(); });
             if (!status.Text.Contains("The saved project changed.", StringComparison.Ordinal) || SelectedRung != selection)
                 throw new InvalidOperationException("A stale ladder request must be refused and retain the selected usage.");
+        }
+        results.SelectedIndex = 3;
+        dependencies.CurrentCell = dependencies.Rows[0].Cells[0];
+        if (!openDependencyRung.Enabled || SelectedDependencyRung is not { } dependencyPath)
+            throw new InvalidOperationException("The arithmetic dependency must link to its saved rung.");
+        using (var ladder = new LadderForm(client, project, dependencyPath))
+        {
+            var opened = await ladder.LoadInitialRungAsync();
+            if (opened.Offset != 1 || opened.Rungs.Single().RawText != "XIC(MotorCommand)ADD(CountInput,1,CountResult);")
+                throw new InvalidOperationException("The selected dependency did not open the same saved rung as the write usage.");
         }
         results.SelectedIndex = 0;
         await MoveAsync(usage: false, first: true);
